@@ -31,8 +31,7 @@ public class BarButton : MsControl
         {
             Theme.FillRound(g, Theme.AccentBg, r, rad);
         }
-        var col = IconColor ?? Theme.Text;
-        if (!Enabled) col = Theme.Disabled(col);
+        var col = Enabled ? IconColor ?? Theme.Text : Theme.Disabled(Theme.Muted); // disabled = plain grey
         DrawIcon?.Invoke(g, r, col);
     }
 }

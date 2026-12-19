@@ -9,18 +9,24 @@ A small always-on-top bar for Windows 11 that works as a **replay buffer** ("Wie
 | ⤓ Save replay | Saves the last *N* seconds of the replay buffer as MP4 (**Ctrl+Shift+F9**) |
 | ▌ big separator | |
 | Timer | Recording time; small line below shows REC / PAUSED / buffer state |
-| ⏪ Restart | Throws away the current recording and starts recording again |
+| ↺ Restart | Throws away the current recording and starts recording again |
 | ● Record | Start recording; while recording it becomes pause, then resume (**Ctrl+Shift+F10**) |
 | │ small separator | |
-| ✔ Confirm | Stops the recording and saves it as MP4 (**Ctrl+Shift+F11**) |
+| ✔ Confirm | Stops the recording and saves it as MP4 (**Ctrl+Shift+F11**); greyed out until a recording is running |
 | │ small separator | |
 | 🔊 Audio | Toggles system audio on/off for saved files (replays and recordings) |
 | ▌ big separator | |
 | 📁 Folder | Opens the output folder |
 | │ small separator | |
-| ⚙ Settings | Buffer length (0–300 s, 0 = off), resolution (720p/1080p/1440p), 30/60 fps, capture source, output folder, live preview |
+| ▦ Gallery | Grid of all saved videos with thumbnails; click one to play it, right-click to show or delete |
+| │ small separator | |
+| ⚙ Settings | Replay buffer on/off and length (5–300 s), resolution (720p/1080p/1440p), 30/60 fps, capture source, hotkeys, output folder, live preview |
+| │ small separator | |
+| ⤓ To tray | Hides the bar to the tray icon (click the tray icon to bring it back; hotkeys keep working) |
+| │ small separator | |
+| ✕ Close | Exits ReplayBar |
 
-Drag the bar by its timer or separators. Right-click the bar or the tray icon for Exit and the log.
+Hotkeys can be changed in Settings. Drag the bar by its timer or separators. Right-click the bar or the tray icon for more actions and the log. The look follows the MYSUITE style template.
 Clicking the bar does not take focus away from your game.
 
 ## Capture source
