@@ -2,8 +2,13 @@ using System.Text.Json;
 
 namespace ReplayBar;
 
+public enum CaptureMode { Display, GameAuto, GameManual }
+
 public sealed class AppSettings
 {
+    public CaptureMode Capture { get; set; } = CaptureMode.Display;
+    /// <summary>Process name (e.g. "cs2.exe") for CaptureMode.GameManual.</summary>
+    public string GameExe { get; set; } = "";
     public int BufferSeconds { get; set; } = 60;
     public int Height { get; set; } = 1080;
     public int Fps { get; set; } = 60;
@@ -24,6 +29,8 @@ public sealed class AppSettings
         if (Array.IndexOf(Heights, Height) < 0) Height = 1080;
         if (Array.IndexOf(FpsOptions, Fps) < 0) Fps = 60;
         if (Display < 0) Display = 0;
+        GameExe = (GameExe ?? "").Trim();
+        if (!Enum.IsDefined(Capture)) Capture = CaptureMode.Display;
         if (string.IsNullOrWhiteSpace(OutputFolder))
             OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ReplayBar");
     }
@@ -39,7 +46,11 @@ public sealed class AppSettings
         _ => 32000,
     };
 
-    static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
+    static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        WriteIndented = true,
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
+    };
 
     public static AppSettings Load()
     {
@@ -47,7 +58,7 @@ public sealed class AppSettings
         try
         {
             if (File.Exists(AppPaths.SettingsFile))
-                s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile));
+                s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile), JsonOpts);
         }
         catch (Exception ex) { Log.Write("Settings load failed: " + ex.Message); }
         s ??= new AppSettings();

@@ -18,10 +18,22 @@ A small always-on-top bar for Windows 11 that works as a **replay buffer** ("Wie
 | ▌ big separator | |
 | 📁 Folder | Opens the output folder |
 | │ small separator | |
-| ⚙ Settings | Buffer length (0–300 s, 0 = off), resolution (720p/1080p/1440p), 30/60 fps, capture display, output folder |
+| ⚙ Settings | Buffer length (0–300 s, 0 = off), resolution (720p/1080p/1440p), 30/60 fps, capture source, output folder, live preview |
 
 Drag the bar by its timer or separators. Right-click the bar or the tray icon for Exit and the log.
 Clicking the bar does not take focus away from your game.
+
+## Capture source
+
+Settings → **Capture**:
+
+- **Whole display**: records everything on the chosen monitor.
+- **Game only: detect fullscreen game automatically**: records while a fullscreen or borderless-fullscreen app is the active window (browsers, video players and other common non-games are ignored).
+- **Game only: pick the game's exe**: choose from the running apps (or type the exe name). Records that game's window, fullscreen or windowed (client area only, no title bar), while it is the active window.
+
+In both game modes, alt-tabbing out pauses capture and the buffer keeps what was already recorded; capture resumes when you go back to the game. Game-mode files are always 16:9 (720p = 1280×720 etc.), letterboxed if the game window has another shape. System audio is still everything you hear, not only the game.
+
+The **Live preview** in Settings shows a frame from the newest buffer segment, i.e. exactly what is being recorded, updated every second. The bar and the Settings window hide themselves from captures, so they never show up in your videos.
 
 ## Games and "always in front"
 

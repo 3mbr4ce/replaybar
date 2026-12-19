@@ -18,6 +18,8 @@ public sealed class BarForm : Form
     bool _saving, _blink;
     int _tick;
     SettingsForm _settingsForm;
+    CaptureTarget _pendingTarget;
+    int _pendingCount;
 
     const int HK_SAVE = 1, HK_RECORD = 2, HK_CONFIRM = 3;
 
@@ -139,6 +141,7 @@ public sealed class BarForm : Form
             pos = new Point(wa.Left + (wa.Width - Width) / 2, wa.Top + (int)(12 * DeviceDpi / 96f));
         Location = pos;
 
+        NativeMethods.ExcludeFromCapture(Handle);
         RegisterHotKey(Handle, HK_SAVE, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, (uint)Keys.F9);
         RegisterHotKey(Handle, HK_RECORD, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, (uint)Keys.F10);
         RegisterHotKey(Handle, HK_CONFIRM, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, (uint)Keys.F11);
@@ -236,7 +239,7 @@ public sealed class BarForm : Form
     void OpenSettings()
     {
         if (_settingsForm != null && !_settingsForm.IsDisposed) { _settingsForm.Activate(); return; }
-        _settingsForm = new SettingsForm(_settings, _engine.State != RecState.Idle);
+        _settingsForm = new SettingsForm(_settings, _engine);
         _settingsForm.FormClosed += async (_, _) =>
         {
             if (_settingsForm.DialogResult == DialogResult.OK)
@@ -246,6 +249,8 @@ public sealed class BarForm : Form
                 _settings.Height = n.Height;
                 _settings.Fps = n.Fps;
                 _settings.Display = n.Display;
+                _settings.Capture = n.Capture;
+                _settings.GameExe = n.GameExe;
                 _settings.OutputFolder = n.OutputFolder;
                 _settings.Normalize();
                 _settings.Save();
@@ -272,6 +277,25 @@ public sealed class BarForm : Form
         _tick++;
         _blink = (_tick / 2) % 2 == 0;
         if (_tick % 4 == 0) ForceTopMost();
+        if (_tick % 2 == 0) TrackGame();
+        RefreshUi();
+    }
+
+    /// <summary>Game modes: follow the active game; a change must hold for two checks (~1 s)
+    /// so a quick alt-tab flicker doesn't restart capture.</summary>
+    async void TrackGame()
+    {
+        if (_settings.Capture == CaptureMode.Display) return;
+        CaptureTarget t;
+        try { t = GameDetector.Detect(_settings); }
+        catch (Exception ex) { Log.Write("Game detection error: " + ex.Message); return; }
+        if (t == _engine.GameTarget) { _pendingCount = 0; return; }
+        if (t == _pendingTarget) _pendingCount++;
+        else { _pendingTarget = t; _pendingCount = 1; }
+        if (_pendingCount < 2) return;
+        _pendingCount = 0;
+        try { await _engine.SetGameTargetAsync(t); }
+        catch (Exception ex) { Log.Write("Game target error: " + ex.Message); }
         RefreshUi();
     }
 
@@ -279,7 +303,7 @@ public sealed class BarForm : Form
     {
         var st = _engine.State;
         bool hasBuffer = _settings.BufferSeconds > 0;
-        _saveReplay.Enabled = hasBuffer && !_saving && _engine.PipelineRunning;
+        _saveReplay.Enabled = hasBuffer && !_saving && (_engine.PipelineRunning || _engine.BufferHasData);
         _rewind.Enabled = st != RecState.Idle && !_saving;
         _record.Enabled = !_saving;
         _confirm.Enabled = st != RecState.Idle && !_saving;
@@ -296,8 +320,15 @@ public sealed class BarForm : Form
         {
             RecState.Recording => "● REC",
             RecState.Paused => "PAUSED",
-            _ => hasBuffer ? (_engine.PipelineRunning ? $"buffer {_settings.BufferSeconds}s" : "buffer starting") : "buffer off",
+            _ => !hasBuffer ? "buffer off"
+                : _engine.GameMode && _engine.GameTarget == null ? "no game"
+                : _engine.PipelineRunning ? $"buffer {_settings.BufferSeconds}s" : "buffer starting",
         };
+        if (st == RecState.Recording && _engine.GameMode && _engine.GameTarget == null) sub = "no game";
+        var game = _engine.GameTarget;
+        _tip.SetToolTip(_timer, _engine.GameMode
+            ? (game != null ? $"Capturing {game.Name}" : "Game-only mode: waiting for a game")
+            : "Capturing the whole display");
         if (_engine.LastError != null && st == RecState.Idle) sub = "capture error";
 
         if (DateTime.UtcNow < _flashUntil)

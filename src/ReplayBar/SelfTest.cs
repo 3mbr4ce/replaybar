@@ -58,8 +58,37 @@ static class SelfTest
 
                 if (Valid(replay, 6) && Valid(rec, 5) && Valid(rec2, 3)) ok++;
             }
-            Say(ok == 2 ? "PASS" : "FAIL");
-            return ok == 2 ? 0 : 1;
+            // Game-only mode: capture a window region, pause while the "game" is inactive, resume with
+            // a different window size, then save one replay that spans both capture sessions.
+            {
+                var gs = new AppSettings { BufferSeconds = 30, Height = 720, Fps = 30, Capture = CaptureMode.GameManual, GameExe = "test.exe", OutputFolder = Path.Combine(outDir, "game") };
+                gs.Normalize();
+                using var engine = new CaptureEngine(gs);
+                var mon = Screen.PrimaryScreen.Bounds;
+                engine.EnsurePipelineAsync().GetAwaiter().GetResult();
+                Say($"[game] no target, pipeline running: {engine.PipelineRunning} (expected False)");
+                var t1 = new CaptureTarget(0, mon, new Rectangle(mon.X + 10, mon.Y + 10, 640, 480), "test.exe", 1);
+                engine.SetGameTargetAsync(t1).GetAwaiter().GetResult();
+                Say($"[game] target 640x480, pipeline running: {engine.PipelineRunning}, error: {engine.LastError}");
+                Thread.Sleep(5000);
+                engine.SetGameTargetAsync(null).GetAwaiter().GetResult();
+                Say($"[game] alt-tab, pipeline running: {engine.PipelineRunning} (expected False), buffer has data: {engine.BufferHasData}");
+                Thread.Sleep(3000);
+                var t2 = new CaptureTarget(0, mon, new Rectangle(mon.X + 50, mon.Y + 20, 800, 400), "test.exe", 1);
+                engine.SetGameTargetAsync(t2).GetAwaiter().GetResult();
+                Thread.Sleep(5000);
+                string preview = engine.LatestSegmentPath;
+                Say($"[game] latest segment for preview: {(preview != null ? Path.GetFileName(preview) : "none")}");
+                var replay = engine.SaveReplayAsync(true).GetAwaiter().GetResult();
+                Say($"[game] replay across pause: {Describe(replay)}");
+                engine.SetGameTargetAsync(null).GetAwaiter().GetResult();
+                var replay2 = engine.SaveReplayAsync(false).GetAwaiter().GetResult();
+                Say($"[game] replay while paused: {Describe(replay2)}");
+                if (Valid(replay, 8) && Valid(replay2, 8) && Probe(replay).Contains("1280x720") && preview != null) ok++;
+            }
+
+            Say(ok == 3 ? "PASS" : "FAIL");
+            return ok == 3 ? 0 : 1;
         }
         catch (Exception ex)
         {

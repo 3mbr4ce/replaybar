@@ -4,6 +4,7 @@ Portable replay buffer + screen recorder bar for Windows 11. Download `ReplayBar
 - Manual recording: start/pause (**Ctrl+Shift+F10**), restart, stop & save (**Ctrl+Shift+F11**)
 - 720p / 1080p / 1440p at 30 or 60 fps, H.264 on NVIDIA / AMD / Intel GPU when available
 - System audio on/off toggle
+- **New in 1.1:** game-only capture (automatic fullscreen game detection, or pick the game's exe from running apps), live capture preview in Settings, and the bar no longer appears in recordings
 
 The first start takes a few seconds while the bundled FFmpeg is unpacked to `%LOCALAPPDATA%\ReplayBar`.
 Windows SmartScreen may warn because the exe is not code-signed: click "More info" → "Run anyway".

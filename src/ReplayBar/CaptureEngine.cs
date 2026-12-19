@@ -6,6 +6,12 @@ namespace ReplayBar;
 
 public enum RecState { Idle, Recording, Paused }
 
+/// <summary>What to capture: a DXGI output (monitor) and the screen region on it.</summary>
+public sealed record CaptureTarget(int OutputIdx, Rectangle Monitor, Rectangle Region, string Name, int Pid)
+{
+    public bool FullMonitor => Region == Monitor;
+}
+
 /// <summary>
 /// One ffmpeg process captures the screen (+ system audio) into 1-second MPEG-TS segments.
 /// The replay buffer keeps the last N seconds of segments; manual recording pins the segments
@@ -35,6 +41,9 @@ public sealed class CaptureEngine : IDisposable
     readonly SemaphoreSlim _pipelineGate = new(1, 1);
 
     AppSettings _s;
+    CaptureTarget _gameTarget;     // game modes: current game window, null when no game is active
+    CaptureTarget _runningTarget;  // what the running ffmpeg captures
+    int _lastIdxInDir = -1;
     Process _ff;
     LoopbackAudio _audio;
     string _segDir;
@@ -66,7 +75,53 @@ public sealed class CaptureEngine : IDisposable
         get { lock (_lock) return _segs.Count > 0; }
     }
 
-    bool PipelineNeeded => _s.BufferSeconds > 0 || State != RecState.Idle;
+    bool PipelineNeeded => (_s.BufferSeconds > 0 || State != RecState.Idle) && CurrentTarget() != null;
+
+    public bool GameMode => _s.Capture != CaptureMode.Display;
+
+    /// <summary>The game currently captured (game modes), or null.</summary>
+    public CaptureTarget GameTarget => _gameTarget;
+
+    CaptureTarget CurrentTarget()
+    {
+        if (GameMode) return _gameTarget;
+        var screens = Screen.AllScreens;
+        int i = Math.Min(_s.Display, screens.Length - 1);
+        var b = screens[i].Bounds;
+        return new CaptureTarget(i, b, b, $"Display {i + 1}", 0);
+    }
+
+    /// <summary>Called by the game detector. Pauses capture when the game isn't active,
+    /// and resumes when it comes back, keeping the buffer.</summary>
+    public async Task SetGameTargetAsync(CaptureTarget t)
+    {
+        if (t == _gameTarget) return;
+        Log.Write("Game target: " + (t == null ? "none" : $"{t.Name} pid {t.Pid} region {t.Region} on output {t.OutputIdx}"));
+        _gameTarget = t;
+        if (!GameMode) return;
+        if (PipelineRunning && _runningTarget != t)
+        {
+            await _pipelineGate.WaitAsync();
+            try { KillCapture(keepSegments: true); }
+            finally { _pipelineGate.Release(); }
+        }
+        await EnsurePipelineAsync();
+        Fire();
+    }
+
+    /// <summary>Most recent finished segment, for the live preview.</summary>
+    public string LatestSegmentPath
+    {
+        get
+        {
+            lock (_lock)
+            {
+                for (int i = _segs.Count - 1; i >= 0; i--)
+                    if (_segs[i].End != null && File.Exists(_segs[i].Path)) return _segs[i].Path;
+                return null;
+            }
+        }
+    }
 
     // ------------------------------------------------------------------ settings / pipeline
 
@@ -74,7 +129,9 @@ public sealed class CaptureEngine : IDisposable
     {
         var old = _s;
         _s = s.Clone();
-        bool restart = old.Height != s.Height || old.Fps != s.Fps || old.Display != s.Display;
+        bool restart = old.Height != s.Height || old.Fps != s.Fps || old.Display != s.Display ||
+                       old.Capture != s.Capture || old.GameExe != s.GameExe;
+        if (old.Capture != s.Capture || old.GameExe != s.GameExe) _gameTarget = null;
         if (restart && State == RecState.Idle)
             await StopPipelineAsync();
         await EnsurePipelineAsync();
@@ -91,7 +148,7 @@ public sealed class CaptureEngine : IDisposable
         await _pipelineGate.WaitAsync();
         try
         {
-            if (_disposed || PipelineRunning) return;
+            if (_disposed || PipelineRunning || !PipelineNeeded) return;
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 if (await TryStartOnceAsync()) { LastError = null; _restartFailures = 0; Fire(); return; }
@@ -110,11 +167,13 @@ public sealed class CaptureEngine : IDisposable
 
     async Task<bool> TryStartOnceAsync()
     {
-        KillCapture();
+        KillCapture(keepSegments: GameMode);
+        var target = CurrentTarget();
+        if (target == null) return true;
 
         _segDir = Path.Combine(AppPaths.BufferRoot, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
         Directory.CreateDirectory(_segDir);
-        lock (_lock) _segs.Clear();
+        lock (_lock) _lastIdxInDir = -1;
 
         _audio = LoopbackAudio.TryCreate();
         HasAudio = _audio != null;
@@ -125,17 +184,23 @@ public sealed class CaptureEngine : IDisposable
         string videoLabel;
         int audioInput = -1;
 
+        // Game mode: fixed 16:9 frame so segments from different sessions can be joined.
+        string fit = GameMode
+            ? $"scale={h * 16 / 9}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=bilinear,pad={h * 16 / 9}:{h}:(ow-iw)/2:(oh-ih)/2"
+            : $"scale=-2:{h}:flags=bilinear";
+        var reg = Rectangle.Intersect(target.Region, target.Monitor);
+        reg.Width &= ~1; reg.Height &= ~1;
+        if (reg.Width < 64 || reg.Height < 64) reg = target.Monitor;
+
         if (_useGdi)
         {
-            var screens = Screen.AllScreens;
-            var sc = screens[Math.Min(_s.Display, screens.Length - 1)].Bounds;
-            a.Append($"-f gdigrab -framerate {fps} -draw_mouse 1 -offset_x {sc.X} -offset_y {sc.Y} -video_size {sc.Width}x{sc.Height} -i desktop ");
+            a.Append($"-f gdigrab -framerate {fps} -draw_mouse 1 -offset_x {reg.X} -offset_y {reg.Y} -video_size {reg.Width}x{reg.Height} -i desktop ");
             if (_audio != null)
             {
                 a.Append($"-f {_audio.FfmpegFormat} -ar {_audio.SampleRate} -ac {_audio.Channels} -i \"{_audio.PipePath}\" ");
                 audioInput = 1;
             }
-            a.Append($"-filter_complex \"[0:v]scale=-2:{h}:flags=bilinear,format={pix}[v]\" ");
+            a.Append($"-filter_complex \"[0:v]{fit},format={pix}[v]\" ");
             videoLabel = "[v]";
         }
         else
@@ -145,7 +210,9 @@ public sealed class CaptureEngine : IDisposable
                 a.Append($"-f {_audio.FfmpegFormat} -ar {_audio.SampleRate} -ac {_audio.Channels} -i \"{_audio.PipePath}\" ");
                 audioInput = 0;
             }
-            a.Append($"-filter_complex \"ddagrab=output_idx={_s.Display}:framerate={fps}:draw_mouse=1,hwdownload,format=bgra,scale=-2:{h}:flags=bilinear,format={pix}[v]\" ");
+            string crop = reg == target.Monitor ? "" :
+                $":offset_x={reg.X - target.Monitor.X}:offset_y={reg.Y - target.Monitor.Y}:video_size={reg.Width}x{reg.Height}";
+            a.Append($"-filter_complex \"ddagrab=output_idx={target.OutputIdx}:framerate={fps}:draw_mouse=1{crop},hwdownload,format=bgra,{fit},format={pix}[v]\" ");
             videoLabel = "[v]";
         }
 
@@ -182,7 +249,7 @@ public sealed class CaptureEngine : IDisposable
         p.BeginErrorReadLine();
         p.BeginOutputReadLine();
         _audio?.Start();
-        lock (_lock) { _ff = p; _ffErr = err; }
+        lock (_lock) { _ff = p; _ffErr = err; _runningTarget = target; }
 
         // Wait for the first segment to show up (or ffmpeg to die).
         var sw = Stopwatch.StartNew();
@@ -192,7 +259,7 @@ public sealed class CaptureEngine : IDisposable
             if (p.HasExited)
             {
                 Log.Write($"ffmpeg exited early with code {p.ExitCode}");
-                KillCapture();
+                KillCapture(keepSegments: GameMode);
                 return false;
             }
             if (Directory.EnumerateFiles(_segDir, "seg_*.ts").Any()) return true;
@@ -211,7 +278,7 @@ public sealed class CaptureEngine : IDisposable
 
     void StopPipelineCore()
     {
-        KillCapture();
+        KillCapture(keepSegments: false);
         lock (_lock)
         {
             _rec.Clear();
@@ -219,11 +286,12 @@ public sealed class CaptureEngine : IDisposable
         }
     }
 
-    /// <summary>Stops ffmpeg and audio and deletes the segments, but keeps the recording state.</summary>
-    void KillCapture()
+    /// <summary>Stops ffmpeg and audio but keeps the recording state. Segments are deleted unless
+    /// keepSegments is set (game mode pause: the buffer survives while the game is in the background).</summary>
+    void KillCapture(bool keepSegments)
     {
         Process p;
-        lock (_lock) { p = _ff; _ff = null; }
+        lock (_lock) { p = _ff; _ff = null; _runningTarget = null; }
         if (p != null)
         {
             try
@@ -239,12 +307,23 @@ public sealed class CaptureEngine : IDisposable
         }
         _audio?.Dispose();
         _audio = null;
-        lock (_lock) _segs.Clear();
-        if (_segDir != null)
+        if (keepSegments)
         {
-            try { Directory.Delete(_segDir, true); } catch { }
+            // Pick up the segment ffmpeg finalized on exit, then close the last one.
+            ScanSegments(DateTime.UtcNow);
+            lock (_lock) { if (_segs.Count > 0 && _segs[^1].End == null) _segs[^1].End = DateTime.UtcNow; }
             _segDir = null;
+            return;
         }
+        lock (_lock) _segs.Clear();
+        try
+        {
+            if (Directory.Exists(AppPaths.BufferRoot))
+                foreach (var d in Directory.GetDirectories(AppPaths.BufferRoot))
+                    try { Directory.Delete(d, true); } catch { }
+        }
+        catch { }
+        _segDir = null;
     }
 
     static void CleanupOldBuffers()
@@ -269,25 +348,13 @@ public sealed class CaptureEngine : IDisposable
             string dir = _segDir;
             Process ff;
             lock (_lock) ff = _ff;
-            if (dir != null && ff != null && Directory.Exists(dir))
+            var now = DateTime.UtcNow;
+            if (dir != null && ff != null)
             {
-                var now = DateTime.UtcNow;
-                var files = Directory.GetFiles(dir, "seg_*.ts");
-                lock (_lock)
-                {
-                    int lastIdx = _segs.Count > 0 ? _segs[^1].Index : -1;
-                    foreach (var f in files
-                                 .Select(f => (f, idx: ParseIndex(f)))
-                                 .Where(x => x.idx > lastIdx)
-                                 .OrderBy(x => x.idx))
-                    {
-                        if (_segs.Count > 0) _segs[^1].End = now;
-                        _segs.Add(new Seg { Index = f.idx, Path = f.f, Start = now });
-                    }
-                    Prune(now);
-                }
+                ScanSegments(now);
                 if (ff.HasExited) died = true;
             }
+            lock (_lock) Prune(now);
         }
         catch (Exception ex) { Log.Write("Poll error: " + ex.Message); }
 
@@ -305,6 +372,27 @@ public sealed class CaptureEngine : IDisposable
             });
         }
     }
+
+    void ScanSegments(DateTime now)
+    {
+        string dir = _segDir;
+        if (dir == null || !Directory.Exists(dir)) return;
+        var files = Directory.GetFiles(dir, "seg_*.ts");
+        lock (_lock)
+        {
+            foreach (var f in files
+                         .Select(f => (f, idx: ParseIndex(f)))
+                         .Where(x => x.idx > _lastIdxInDir)
+                         .OrderBy(x => x.idx))
+            {
+                if (_segs.Count > 0 && _segs[^1].End == null) _segs[^1].End = now;
+                _segs.Add(new Seg { Index = ++_seq, Path = f.f, Start = now });
+                _lastIdxInDir = f.idx;
+            }
+        }
+    }
+
+    int _seq;
 
     static int ParseIndex(string path)
     {
@@ -443,7 +531,8 @@ public sealed class CaptureEngine : IDisposable
                           .OrderBy(s => s.Index).ToList();
             foreach (var c in chosen) _pinned.Add(c.Path);
         }
-        if (chosen.Count == 0) throw new InvalidOperationException("Nothing has been captured yet.");
+        if (chosen.Count == 0)
+            throw new InvalidOperationException(GameMode ? "No game footage captured yet." : "Nothing has been captured yet.");
 
         string listFile = Path.Combine(Path.GetTempPath(), $"replaybar_{Guid.NewGuid():N}.txt");
         try
@@ -490,5 +579,6 @@ public sealed class CaptureEngine : IDisposable
         _poll.Dispose();
         _pipelineGate.Wait(5000);
         StopPipelineCore();
+        CleanupOldBuffers();
     }
 }
