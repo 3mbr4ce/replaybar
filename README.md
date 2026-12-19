@@ -38,7 +38,7 @@ Disk use for the buffer is roughly bitrate × buffer length (e.g. 1440p60 at 32 
 
 ## Building
 
-CI (`.github/workflows/build.yml`) builds on `windows-latest`, appends a gzip'd FFmpeg to the exe, runs a capture self-test (`ReplayBar.exe --selftest <dir>`), and publishes a release for `v*` tags.
+CI (`.github/workflows/build.yml`) builds on `windows-latest`, appends a gzip'd FFmpeg to the exe, runs a capture self-test (`ReplayBar.exe --selftest <dir>`), and publishes a release whenever `<Version>` in the csproj is bumped.
 
 Local build on Windows:
 
