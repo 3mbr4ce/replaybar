@@ -1,0 +1,121 @@
+using System.Text.Json;
+
+namespace ReplayBar;
+
+public sealed class AppSettings
+{
+    public int BufferSeconds { get; set; } = 60;
+    public int Height { get; set; } = 1080;
+    public int Fps { get; set; } = 60;
+    public bool RecordAudio { get; set; } = true;
+    public int Display { get; set; } = 0;
+    public string OutputFolder { get; set; } = "";
+    public int BarX { get; set; } = int.MinValue;
+    public int BarY { get; set; } = int.MinValue;
+
+    public static readonly int[] Heights = { 720, 1080, 1440 };
+    public static readonly int[] FpsOptions = { 30, 60 };
+
+    public AppSettings Clone() => (AppSettings)MemberwiseClone();
+
+    public void Normalize()
+    {
+        BufferSeconds = Math.Clamp(BufferSeconds, 0, 300);
+        if (Array.IndexOf(Heights, Height) < 0) Height = 1080;
+        if (Array.IndexOf(FpsOptions, Fps) < 0) Fps = 60;
+        if (Display < 0) Display = 0;
+        if (string.IsNullOrWhiteSpace(OutputFolder))
+            OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ReplayBar");
+    }
+
+    /// <summary>Video bitrate in kbit/s for the chosen resolution and frame rate.</summary>
+    public int VideoBitrateKbps => (Height, Fps) switch
+    {
+        (720, 30) => 8000,
+        (720, _) => 12000,
+        (1080, 30) => 12000,
+        (1080, _) => 20000,
+        (1440, 30) => 20000,
+        _ => 32000,
+    };
+
+    static readonly JsonSerializerOptions JsonOpts = new() { WriteIndented = true };
+
+    public static AppSettings Load()
+    {
+        AppSettings s = null;
+        try
+        {
+            if (File.Exists(AppPaths.SettingsFile))
+                s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(AppPaths.SettingsFile));
+        }
+        catch (Exception ex) { Log.Write("Settings load failed: " + ex.Message); }
+        s ??= new AppSettings();
+        s.Normalize();
+        return s;
+    }
+
+    public void Save()
+    {
+        try { File.WriteAllText(AppPaths.SettingsFile, JsonSerializer.Serialize(this, JsonOpts)); }
+        catch (Exception ex) { Log.Write("Settings save failed: " + ex.Message); }
+    }
+}
+
+public static class AppPaths
+{
+    /// <summary>Folder for ffmpeg, the rolling buffer and the log.</summary>
+    public static string DataDir { get; private set; }
+    public static string SettingsFile { get; private set; }
+    public static string BufferRoot => Path.Combine(DataDir, "buffer");
+
+    public static void Init()
+    {
+        DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReplayBar");
+        Directory.CreateDirectory(DataDir);
+
+        // Portable: keep settings next to the exe when that folder is writable.
+        string exeDir = AppContext.BaseDirectory;
+        string portable = Path.Combine(exeDir, "ReplayBar.settings.json");
+        try
+        {
+            string probe = Path.Combine(exeDir, ".rb_write_test");
+            File.WriteAllText(probe, "x");
+            File.Delete(probe);
+            SettingsFile = portable;
+        }
+        catch
+        {
+            SettingsFile = Path.Combine(DataDir, "ReplayBar.settings.json");
+        }
+    }
+}
+
+public static class Log
+{
+    static readonly object Gate = new();
+    static string _file;
+
+    public static string FilePath => _file;
+
+    public static void Init()
+    {
+        _file = Path.Combine(AppPaths.DataDir, "replaybar.log");
+        try
+        {
+            if (File.Exists(_file) && new FileInfo(_file).Length > 2_000_000)
+                File.Delete(_file);
+        }
+        catch { }
+    }
+
+    public static void Write(string msg)
+    {
+        if (_file == null) return;
+        lock (Gate)
+        {
+            try { File.AppendAllText(_file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {msg}{Environment.NewLine}"); }
+            catch { }
+        }
+    }
+}

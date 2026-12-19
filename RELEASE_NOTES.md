@@ -1,0 +1,9 @@
+Portable replay buffer + screen recorder bar for Windows 11. Download `ReplayBar.exe` and run it; no install needed.
+
+- Replay buffer 0 to 300 s, saved as MP4 with one click or **Ctrl+Shift+F9**
+- Manual recording: start/pause (**Ctrl+Shift+F10**), restart, stop & save (**Ctrl+Shift+F11**)
+- 720p / 1080p / 1440p at 30 or 60 fps, H.264 on NVIDIA / AMD / Intel GPU when available
+- System audio on/off toggle
+
+The first start takes a few seconds while the bundled FFmpeg is unpacked to `%LOCALAPPDATA%\ReplayBar`.
+Windows SmartScreen may warn because the exe is not code-signed: click "More info" → "Run anyway".
