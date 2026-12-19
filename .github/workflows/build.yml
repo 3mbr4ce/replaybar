@@ -49,6 +49,10 @@ jobs:
           $p = Start-Process -FilePath out\ReplayBar.exe -ArgumentList "--screenshots", "$pwd\shots", "$pwd\selftest\720p30" -Wait -PassThru
           Write-Host "screenshots exit code: $($p.ExitCode)"
           Get-ChildItem shots
+          foreach ($f in Get-ChildItem shots -Filter *.png) {
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.FullName))
+            for ($i = 0; $i -lt $b64.Length; $i += 4000) { Write-Host ("SHOT|" + $f.Name + "|" + $b64.Substring($i, [Math]::Min(4000, $b64.Length - $i))) }
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
