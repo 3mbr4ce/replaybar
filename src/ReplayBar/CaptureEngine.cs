@@ -129,10 +129,10 @@ public sealed class CaptureEngine : IDisposable
         {
             var screens = Screen.AllScreens;
             var sc = screens[Math.Min(_s.Display, screens.Length - 1)].Bounds;
-            a.Append($"-thread_queue_size 512 -f gdigrab -framerate {fps} -draw_mouse 1 -offset_x {sc.X} -offset_y {sc.Y} -video_size {sc.Width}x{sc.Height} -i desktop ");
+            a.Append($"-f gdigrab -framerate {fps} -draw_mouse 1 -offset_x {sc.X} -offset_y {sc.Y} -video_size {sc.Width}x{sc.Height} -i desktop ");
             if (_audio != null)
             {
-                a.Append($"-thread_queue_size 4096 -f {_audio.FfmpegFormat} -ar {_audio.SampleRate} -ac {_audio.Channels} -i \"{_audio.PipePath}\" ");
+                a.Append($"-f {_audio.FfmpegFormat} -ar {_audio.SampleRate} -ac {_audio.Channels} -i \"{_audio.PipePath}\" ");
                 audioInput = 1;
             }
             a.Append($"-filter_complex \"[0:v]scale=-2:{h}:flags=bilinear,format={pix}[v]\" ");
@@ -142,7 +142,7 @@ public sealed class CaptureEngine : IDisposable
         {
             if (_audio != null)
             {
-                a.Append($"-thread_queue_size 4096 -f {_audio.FfmpegFormat} -ar {_audio.SampleRate} -ac {_audio.Channels} -i \"{_audio.PipePath}\" ");
+                a.Append($"-f {_audio.FfmpegFormat} -ar {_audio.SampleRate} -ac {_audio.Channels} -i \"{_audio.PipePath}\" ");
                 audioInput = 0;
             }
             a.Append($"-filter_complex \"ddagrab=output_idx={_s.Display}:framerate={fps}:draw_mouse=1,hwdownload,format=bgra,scale=-2:{h}:flags=bilinear,format={pix}[v]\" ");
