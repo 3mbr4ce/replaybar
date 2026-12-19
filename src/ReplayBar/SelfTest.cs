@@ -47,7 +47,7 @@ static class SelfTest
                 Say($"[{h}p{fps}] recording: {Describe(rec)}");
 
                 // Recording with buffer off: pipeline starts on demand.
-                var s0 = s.Clone(); s0.BufferSeconds = 0;
+                var s0 = s.Clone(); s0.BufferEnabled = false;
                 engine.ApplySettingsAsync(s0).GetAwaiter().GetResult();
                 Say($"[{h}p{fps}] buffer off, pipeline running: {engine.PipelineRunning}");
                 engine.ToggleRecordAsync().GetAwaiter().GetResult();
@@ -95,6 +95,48 @@ static class SelfTest
             Say("FAIL exception: " + ex);
             return 3;
         }
+    }
+
+    /// <summary>ReplayBar.exe --screenshots OUTDIR VIDEODIR: renders the bar, settings, gallery and a dialog to PNGs (CI design check).</summary>
+    public static int Screenshots(string[] args)
+    {
+        string outDir = Path.GetFullPath(args.Length > 1 ? args[1] : "shots");
+        string videos = args.Length > 2 ? Path.GetFullPath(args[2]) : outDir;
+        Directory.CreateDirectory(outDir);
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        if (!Ffmpeg.Ensure(out _)) return 2;
+
+        var s = new AppSettings { OutputFolder = videos, Capture = CaptureMode.GameManual, GameExe = "cs2.exe" };
+        s.Normalize();
+        using var engine = new CaptureEngine(s);
+
+        void Pump(int ms) { var sw = Stopwatch.StartNew(); while (sw.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(15); } }
+        void Snap(Control c, string name)
+        {
+            using var bmp = new Bitmap(c.Width, c.Height);
+            c.DrawToBitmap(bmp, new Rectangle(0, 0, c.Width, c.Height));
+            bmp.Save(Path.Combine(outDir, name + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+        }
+
+        var bar = new BarForm(s, engine);
+        bar.Show(); Pump(800);
+        Snap(bar, "bar");
+
+        var settings = new SettingsForm(s, engine);
+        settings.Show(); Pump(1500);
+        Snap(settings, "settings");
+        settings.Close();
+
+        var gallery = new GalleryForm(s);
+        gallery.Show(); Pump(8000);
+        Snap(gallery, "gallery");
+        gallery.Close();
+
+        bar.Hide();
+        bar.Dispose();
+        return 0;
     }
 
     static string Describe(string path)

@@ -75,7 +75,7 @@ public sealed class CaptureEngine : IDisposable
         get { lock (_lock) return _segs.Count > 0; }
     }
 
-    bool PipelineNeeded => (_s.BufferSeconds > 0 || State != RecState.Idle) && CurrentTarget() != null;
+    bool PipelineNeeded => (_s.EffectiveBufferSeconds > 0 || State != RecState.Idle) && CurrentTarget() != null;
 
     public bool GameMode => _s.Capture != CaptureMode.Display;
 
@@ -129,9 +129,8 @@ public sealed class CaptureEngine : IDisposable
     {
         var old = _s;
         _s = s.Clone();
-        bool restart = old.Height != s.Height || old.Fps != s.Fps || old.Display != s.Display ||
-                       old.Capture != s.Capture || old.GameExe != s.GameExe;
-        if (old.Capture != s.Capture || old.GameExe != s.GameExe) _gameTarget = null;
+        bool restart = old.CaptureDiffers(s);
+        if (old.Capture != s.Capture || !string.Equals(old.GameExe, s.GameExe, StringComparison.OrdinalIgnoreCase)) _gameTarget = null;
         if (restart && State == RecState.Idle)
             await StopPipelineAsync();
         await EnsurePipelineAsync();
@@ -402,7 +401,7 @@ public sealed class CaptureEngine : IDisposable
 
     void Prune(DateTime now)
     {
-        var keepFrom = now - TimeSpan.FromSeconds(_s.BufferSeconds + 3);
+        var keepFrom = now - TimeSpan.FromSeconds(_s.EffectiveBufferSeconds + 3);
         for (int i = 0; i < _segs.Count - 1; i++)
         {
             var seg = _segs[i];
@@ -423,7 +422,7 @@ public sealed class CaptureEngine : IDisposable
     public Task<string> SaveReplayAsync(bool withAudio)
     {
         var b = DateTime.UtcNow;
-        var a = b - TimeSpan.FromSeconds(_s.BufferSeconds);
+        var a = b - TimeSpan.FromSeconds(_s.EffectiveBufferSeconds);
         return SaveSpansAsync(new List<(DateTime, DateTime)> { (a, b) }, "Replay", withAudio);
     }
 
@@ -464,6 +463,14 @@ public sealed class CaptureEngine : IDisposable
                     break;
             }
         }
+        Fire();
+        await EnsurePipelineAsync();
+    }
+
+    /// <summary>Ends the current recording without saving it.</summary>
+    public async Task DiscardRecordingAsync()
+    {
+        lock (_lock) { _rec.Clear(); State = RecState.Idle; }
         Fire();
         await EnsurePipelineAsync();
     }

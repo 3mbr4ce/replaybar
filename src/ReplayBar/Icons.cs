@@ -2,153 +2,177 @@ using System.Drawing.Drawing2D;
 
 namespace ReplayBar;
 
-/// <summary>Vector icons drawn with GDI+, so the exe needs no image files.</summary>
+/// <summary>MYSUITE line icons: stroke ~2 at 18px, round caps and joins, no fill
+/// (the record dot is the one filled icon, as asked).</summary>
 public static class Icons
 {
-    public static readonly Color Fg = Color.FromArgb(235, 235, 240);
-    public static readonly Color Red = Color.FromArgb(235, 52, 52);
-    public static readonly Color Green = Color.FromArgb(70, 200, 110);
-    public static readonly Color Amber = Color.FromArgb(240, 180, 40);
-
-    static Pen P(Color c, float w) => new(c, w) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-
-    static RectangleF Square(RectangleF r, float frac)
+    /// <summary>Icon box: an 18-unit square centered in r, scaled to fit.</summary>
+    static (float x, float y, float u) Box(RectangleF r, float frac = 0.5f)
     {
         float s = Math.Min(r.Width, r.Height) * frac;
-        return new RectangleF(r.X + (r.Width - s) / 2, r.Y + (r.Height - s) / 2, s, s);
+        return (r.X + (r.Width - s) / 2, r.Y + (r.Height - s) / 2, s / 18f);
     }
 
-    /// <summary>Replay save: circular "replay" arrow around a download arrow.</summary>
+    static Pen P(Color c, float u, float w = 2.1f) =>
+        new(c, w * u) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+
+    static PointF Pt(float x, float y, float u, float px, float py) => new(x + px * u, y + py * u);
+
+    /// <summary>Save replay: download arrow into a tray, with a small clock-like replay ring.</summary>
     public static void SaveReplay(Graphics g, RectangleF r, Color c)
     {
-        var b = Square(r, 0.66f);
-        float w = b.Width * 0.09f;
-        using var pen = P(c, w);
-        // replay ring, open at the top-left with an arrow head
-        g.DrawArc(pen, b, -60, 300);
-        double ang = -60 * Math.PI / 180;
-        var tip = new PointF(b.X + b.Width / 2 + (float)Math.Cos(ang) * b.Width / 2,
-                             b.Y + b.Height / 2 + (float)Math.Sin(ang) * b.Height / 2);
-        float ah = b.Width * 0.22f;
-        g.DrawLines(pen, new[] { new PointF(tip.X - ah, tip.Y - ah * 0.15f), tip, new PointF(tip.X - ah * 0.1f, tip.Y + ah) });
-        // download arrow inside
-        float cx = b.X + b.Width / 2, top = b.Y + b.Height * 0.27f, bot = b.Y + b.Height * 0.66f;
-        g.DrawLine(pen, cx, top, cx, bot);
-        float hw = b.Width * 0.16f;
-        g.DrawLines(pen, new[] { new PointF(cx - hw, bot - hw), new PointF(cx, bot), new PointF(cx + hw, bot - hw) });
-        g.DrawLine(pen, cx - b.Width * 0.2f, b.Y + b.Height * 0.78f, cx + b.Width * 0.2f, b.Y + b.Height * 0.78f);
+        var (x, y, u) = Box(r);
+        using var p = P(c, u);
+        g.DrawLine(p, Pt(x, y, u, 9, 2), Pt(x, y, u, 9, 11.5f));
+        g.DrawLines(p, new[] { Pt(x, y, u, 5, 8), Pt(x, y, u, 9, 12), Pt(x, y, u, 13, 8) });
+        g.DrawLines(p, new[] { Pt(x, y, u, 2, 12), Pt(x, y, u, 2, 16), Pt(x, y, u, 16, 16), Pt(x, y, u, 16, 12) });
     }
 
-    /// <summary>Rewind: two left-pointing triangles.</summary>
-    public static void Rewind(Graphics g, RectangleF r, Color c)
+    /// <summary>Restart: circular arrow going anticlockwise.</summary>
+    public static void Restart(Graphics g, RectangleF r, Color c)
     {
-        var b = Square(r, 0.56f);
-        using var br = new SolidBrush(c);
-        float h = b.Height * 0.8f, y0 = b.Y + (b.Height - h) / 2, half = b.Width / 2;
-        g.FillPolygon(br, new[] { new PointF(b.X, y0 + h / 2), new PointF(b.X + half, y0), new PointF(b.X + half, y0 + h) });
-        g.FillPolygon(br, new[] { new PointF(b.X + half, y0 + h / 2), new PointF(b.Right, y0), new PointF(b.Right, y0 + h) });
+        var (x, y, u) = Box(r);
+        using var p = P(c, u);
+        var ring = new RectangleF(x + 2.5f * u, y + 2.5f * u, 13 * u, 13 * u);
+        // Arc drawn from the arrow head (top-left) clockwise around to the top: reads as an anticlockwise arrow.
+        g.DrawArc(p, ring, 215, 290);
+        // arrow head at the 215° end, pointing anticlockwise (down-left)
+        double a = 215 * Math.PI / 180;
+        var tip = new PointF(ring.X + ring.Width / 2 + (float)Math.Cos(a) * ring.Width / 2,
+                             ring.Y + ring.Height / 2 + (float)Math.Sin(a) * ring.Height / 2);
+        g.DrawLines(p, new[] { new PointF(tip.X - 0.2f * u, tip.Y - 4.6f * u), tip, new PointF(tip.X + 4.4f * u, tip.Y + 0.6f * u) });
     }
 
     public static void RecordDot(Graphics g, RectangleF r, Color c, bool ring)
     {
-        var b = Square(r, 0.56f);
-        using var br = new SolidBrush(c);
-        g.FillEllipse(br, b);
+        var (x, y, u) = Box(r);
+        using var b = new SolidBrush(c);
+        g.FillEllipse(b, x + 3 * u, y + 3 * u, 12 * u, 12 * u);
         if (ring)
         {
-            using var pen = new Pen(Color.FromArgb(200, 255, 255, 255), b.Width * 0.08f);
-            var o = b; o.Inflate(b.Width * 0.12f, b.Width * 0.12f);
-            g.DrawEllipse(pen, o);
+            using var p = P(c, u, 1.6f);
+            g.DrawEllipse(p, x + 0.5f * u, y + 0.5f * u, 17 * u, 17 * u);
         }
     }
 
     public static void Pause(Graphics g, RectangleF r, Color c)
     {
-        var b = Square(r, 0.5f);
-        using var br = new SolidBrush(c);
-        float bw = b.Width * 0.32f;
-        g.FillRectangle(br, b.X + b.Width * 0.08f, b.Y, bw, b.Height);
-        g.FillRectangle(br, b.Right - b.Width * 0.08f - bw, b.Y, bw, b.Height);
+        var (x, y, u) = Box(r);
+        using var p = P(c, u, 3f);
+        g.DrawLine(p, Pt(x, y, u, 6, 3.5f), Pt(x, y, u, 6, 14.5f));
+        g.DrawLine(p, Pt(x, y, u, 12, 3.5f), Pt(x, y, u, 12, 14.5f));
     }
 
     public static void Check(Graphics g, RectangleF r, Color c)
     {
-        var b = Square(r, 0.6f);
-        using var pen = P(c, b.Width * 0.14f);
-        g.DrawLines(pen, new[]
-        {
-            new PointF(b.X + b.Width * 0.08f, b.Y + b.Height * 0.52f),
-            new PointF(b.X + b.Width * 0.38f, b.Y + b.Height * 0.82f),
-            new PointF(b.X + b.Width * 0.94f, b.Y + b.Height * 0.2f),
-        });
+        var (x, y, u) = Box(r);
+        using var p = P(c, u, 2.4f);
+        g.DrawLines(p, new[] { Pt(x, y, u, 3, 9.5f), Pt(x, y, u, 7.5f, 14), Pt(x, y, u, 15.5f, 4.5f) });
     }
 
     public static void Speaker(Graphics g, RectangleF r, Color c, bool on)
     {
-        var b = Square(r, 0.62f);
-        using var br = new SolidBrush(c);
-        float x = b.X, y = b.Y, w = b.Width, h = b.Height;
-        g.FillPolygon(br, new[]
-        {
-            new PointF(x, y + h * 0.35f), new PointF(x + w * 0.22f, y + h * 0.35f),
-            new PointF(x + w * 0.5f, y + h * 0.1f), new PointF(x + w * 0.5f, y + h * 0.9f),
-            new PointF(x + w * 0.22f, y + h * 0.65f), new PointF(x, y + h * 0.65f),
-        });
-        using var pen = P(c, w * 0.08f);
+        var (x, y, u) = Box(r);
+        using var p = P(c, u);
+        g.DrawPolygon(p, new[] { Pt(x, y, u, 2, 7), Pt(x, y, u, 5, 7), Pt(x, y, u, 9, 3.5f), Pt(x, y, u, 9, 14.5f), Pt(x, y, u, 5, 11), Pt(x, y, u, 2, 11) });
         if (on)
         {
-            g.DrawArc(pen, x + w * 0.38f, y + h * 0.3f, w * 0.3f, h * 0.4f, -50, 100);
-            g.DrawArc(pen, x + w * 0.3f, y + h * 0.12f, w * 0.6f, h * 0.76f, -50, 100);
+            g.DrawArc(p, x + 8.5f * u, y + 6 * u, 5 * u, 6 * u, -60, 120);
+            g.DrawArc(p, x + 8 * u, y + 2.5f * u, 9 * u, 13 * u, -60, 120);
         }
         else
         {
-            g.DrawLine(pen, x + w * 0.66f, y + h * 0.33f, x + w * 0.98f, y + h * 0.67f);
-            g.DrawLine(pen, x + w * 0.98f, y + h * 0.33f, x + w * 0.66f, y + h * 0.67f);
+            g.DrawLine(p, Pt(x, y, u, 12, 6.5f), Pt(x, y, u, 17, 11.5f));
+            g.DrawLine(p, Pt(x, y, u, 17, 6.5f), Pt(x, y, u, 12, 11.5f));
         }
     }
 
     public static void Folder(Graphics g, RectangleF r, Color c)
     {
-        var b = Square(r, 0.62f);
-        float x = b.X, y = b.Y + b.Height * 0.12f, w = b.Width, h = b.Height * 0.76f;
+        var (x, y, u) = Box(r);
+        using var p = P(c, u);
         using var path = new GraphicsPath();
-        path.AddLines(new[]
-        {
-            new PointF(x, y + h), new PointF(x, y), new PointF(x + w * 0.38f, y),
-            new PointF(x + w * 0.48f, y + h * 0.16f), new PointF(x + w, y + h * 0.16f), new PointF(x + w, y + h),
-        });
+        path.AddLines(new[] { Pt(x, y, u, 2, 14.5f), Pt(x, y, u, 2, 3.5f), Pt(x, y, u, 7, 3.5f), Pt(x, y, u, 9, 5.5f), Pt(x, y, u, 16, 5.5f), Pt(x, y, u, 16, 14.5f) });
         path.CloseFigure();
-        using var pen = P(c, w * 0.09f);
-        g.DrawPath(pen, path);
-        g.DrawLine(pen, x, y + h * 0.36f, x + w, y + h * 0.36f);
+        g.DrawPath(p, path);
+    }
+
+    /// <summary>Gallery: 2×2 grid of rounded tiles.</summary>
+    public static void Gallery(Graphics g, RectangleF r, Color c)
+    {
+        var (x, y, u) = Box(r);
+        using var p = P(c, u, 1.9f);
+        foreach (var (px, py) in new[] { (2f, 2f), (10f, 2f), (2f, 10f), (10f, 10f) })
+        {
+            using var path = Theme.Round(new RectangleF(x + px * u, y + py * u, 6 * u, 6 * u), 1.6f * u);
+            g.DrawPath(p, path);
+        }
     }
 
     public static void Cog(Graphics g, RectangleF r, Color c)
     {
-        var b = Square(r, 0.62f);
-        float cx = b.X + b.Width / 2, cy = b.Y + b.Height / 2;
-        float ro = b.Width / 2, ri = ro * 0.72f;
+        var (x, y, u) = Box(r);
+        float cx = x + 9 * u, cy = y + 9 * u, ro = 8 * u, ri = 6.1f * u;
         const int teeth = 8;
         var pts = new List<PointF>();
+        double step = 2 * Math.PI / teeth;
         for (int i = 0; i < teeth; i++)
         {
-            double a0 = (i - 0.25) * 2 * Math.PI / teeth;
-            double step = 2 * Math.PI / teeth;
-            // tooth top
-            pts.Add(Pt(cx, cy, ro, a0 - step * 0.16));
-            pts.Add(Pt(cx, cy, ro, a0 + step * 0.16));
-            // valley
-            pts.Add(Pt(cx, cy, ri, a0 + step * 0.3));
-            pts.Add(Pt(cx, cy, ri, a0 + step * 0.7));
+            double a0 = i * step - Math.PI / 2;
+            pts.Add(Polar(cx, cy, ri, a0 - step * 0.5));
+            pts.Add(Polar(cx, cy, ri, a0 - step * 0.26));
+            pts.Add(Polar(cx, cy, ro, a0 - step * 0.16));
+            pts.Add(Polar(cx, cy, ro, a0 + step * 0.16));
+            pts.Add(Polar(cx, cy, ri, a0 + step * 0.26));
         }
-        using var path = new GraphicsPath(FillMode.Alternate);
-        path.AddPolygon(pts.ToArray());
-        float hr = ro * 0.36f;
-        path.AddEllipse(cx - hr, cy - hr, hr * 2, hr * 2);
-        using var br = new SolidBrush(c);
-        g.FillPath(br, path);
+        using var p = P(c, u, 1.8f);
+        g.DrawPolygon(p, pts.ToArray());
+        g.DrawEllipse(p, cx - 2.6f * u, cy - 2.6f * u, 5.2f * u, 5.2f * u);
     }
 
-    static PointF Pt(float cx, float cy, float rad, double a) =>
+    /// <summary>Minimize to tray: a bar with an arrow dropping into it.</summary>
+    public static void ToTray(Graphics g, RectangleF r, Color c)
+    {
+        var (x, y, u) = Box(r);
+        using var p = P(c, u);
+        g.DrawLine(p, Pt(x, y, u, 3, 15.5f), Pt(x, y, u, 15, 15.5f));
+        g.DrawLines(p, new[] { Pt(x, y, u, 5.5f, 7.5f), Pt(x, y, u, 9, 11), Pt(x, y, u, 12.5f, 7.5f) });
+    }
+
+    public static void Close(Graphics g, RectangleF r, Color c)
+    {
+        var (x, y, u) = Box(r);
+        using var p = P(c, u, 2.2f);
+        g.DrawLine(p, Pt(x, y, u, 4, 4), Pt(x, y, u, 14, 14));
+        g.DrawLine(p, Pt(x, y, u, 14, 4), Pt(x, y, u, 4, 14));
+    }
+
+    public static void Chevron(Graphics g, RectangleF r, Color c)
+    {
+        var (x, y, u) = Box(r, 1f);
+        using var p = P(c, u, 2f);
+        g.DrawLines(p, new[] { Pt(x, y, u, 4.5f, 7), Pt(x, y, u, 9, 11.5f), Pt(x, y, u, 13.5f, 7) });
+    }
+
+    public static void Refresh(Graphics g, RectangleF r, Color c)
+    {
+        var (x, y, u) = Box(r, 1f);
+        using var p = P(c, u, 2f);
+        var ring = new RectangleF(x + 3 * u, y + 3 * u, 12 * u, 12 * u);
+        g.DrawArc(p, ring, -50, 290);
+        double a = -50 * Math.PI / 180;
+        var tip = new PointF(ring.X + ring.Width / 2 + (float)Math.Cos(a) * ring.Width / 2,
+                             ring.Y + ring.Height / 2 + (float)Math.Sin(a) * ring.Height / 2);
+        g.DrawLines(p, new[] { new PointF(tip.X - 4 * u, tip.Y - 0.5f * u), tip, new PointF(tip.X + 0.3f * u, tip.Y + 4 * u) });
+    }
+
+    public static void Play(Graphics g, RectangleF r, Color c)
+    {
+        var (x, y, u) = Box(r, 1f);
+        using var b = new SolidBrush(c);
+        g.FillPolygon(b, new[] { Pt(x, y, u, 5, 3), Pt(x, y, u, 15, 9), Pt(x, y, u, 5, 15) });
+    }
+
+    static PointF Polar(float cx, float cy, float rad, double a) =>
         new(cx + (float)Math.Cos(a) * rad, cy + (float)Math.Sin(a) * rad);
 }

@@ -11,6 +11,7 @@ static class Program
 
         bool selfTest = args.Length > 0 && args[0] == "--selftest";
         if (selfTest) return SelfTest.Run(args);
+        if (args.Length > 0 && args[0] == "--screenshots") return SelfTest.Screenshots(args);
 
         using var mutex = new Mutex(true, "ReplayBar_SingleInstance_8d1f", out bool first);
         if (!first)

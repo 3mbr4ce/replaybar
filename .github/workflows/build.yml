@@ -43,6 +43,13 @@ jobs:
           Get-Content "$env:LOCALAPPDATA\ReplayBar\replaybar.log" -Tail 80
           if ($p.ExitCode -ne 0) { throw "self-test failed with exit code $($p.ExitCode)" }
 
+      - name: Screenshots of the UI (design check)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath out\ReplayBar.exe -ArgumentList "--screenshots", "$pwd\shots", "$pwd\selftest\720p30" -Wait -PassThru
+          Write-Host "screenshots exit code: $($p.ExitCode)"
+          Get-ChildItem shots
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -51,6 +58,7 @@ jobs:
             out/ReplayBar.exe
             selftest/**/*.mp4
             selftest/selftest.txt
+            shots/*.png
           retention-days: 14
 
       - name: Create release (once per <Version> in the csproj)
