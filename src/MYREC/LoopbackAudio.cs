@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using NAudio.Wave;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>
 /// Captures what the default playback device plays (WASAPI loopback) and streams it as raw PCM
@@ -59,7 +59,7 @@ public sealed class LoopbackAudio : IDisposable
         _blockAlign = wf.BlockAlign;
         _bytesPerSec = wf.AverageBytesPerSecond;
 
-        string name = "replaybar_audio_" + Guid.NewGuid().ToString("N");
+        string name = "myrec_audio_" + Guid.NewGuid().ToString("N");
         PipePath = @"\\.\pipe\" + name;
         _pipe = new NamedPipeServerStream(name, PipeDirection.Out, 1, PipeTransmissionMode.Byte,
             PipeOptions.None, 0, 1 << 20);

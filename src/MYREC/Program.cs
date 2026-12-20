@@ -1,4 +1,4 @@
-namespace ReplayBar;
+namespace MyRec;
 
 static class Program
 {
@@ -7,16 +7,17 @@ static class Program
     {
         AppPaths.Init();
         Log.Init();
-        Log.Write("ReplayBar starting, args: " + string.Join(' ', args));
+        L.Lang = L.SystemDefault;
+        Log.Write("MYREC starting, args: " + string.Join(' ', args));
 
         bool selfTest = args.Length > 0 && args[0] == "--selftest";
         if (selfTest) return SelfTest.Run(args);
         if (args.Length > 0 && args[0] == "--screenshots") return SelfTest.Screenshots(args);
 
-        using var mutex = new Mutex(true, "ReplayBar_SingleInstance_8d1f", out bool first);
+        using var mutex = new Mutex(true, "MYREC_SingleInstance_8d1f", out bool first);
         if (!first)
         {
-            MessageBox.Show("ReplayBar is already running (see the tray icon).", "ReplayBar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(L.T("MYREC is already running (see the tray icon)."), Theme.AppName, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 0;
         }
 
@@ -27,7 +28,7 @@ static class Program
 
         if (!Ffmpeg.Ensure(out string err))
         {
-            MessageBox.Show(err, "ReplayBar", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(err, Theme.AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
 
@@ -35,7 +36,7 @@ static class Program
         settings.Save();
         using var engine = new CaptureEngine(settings);
         Application.Run(new BarForm(settings, engine));
-        Log.Write("ReplayBar exiting");
+        Log.Write("MYREC exiting");
         return 0;
     }
 }

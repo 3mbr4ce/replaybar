@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace ReplayBar;
+namespace MyRec;
 
 public enum CaptureMode { Display, GameAuto, GameManual }
 
@@ -28,8 +28,14 @@ public sealed class AppSettings
     public bool BarVertical { get; set; }
     /// <summary>Keep the bar above all other windows (the pin button).</summary>
     public bool BarOnTop { get; set; } = true;
+    /// <summary>UI language: "en" or "de". Empty on first start; then taken from Windows.</summary>
+    public string Language { get; set; } = "";
+    /// <summary>The first-start tutorial has been shown (finished or exited).</summary>
+    public bool TutorialDone { get; set; }
     public int BarX { get; set; } = int.MinValue;
     public int BarY { get; set; } = int.MinValue;
+
+    public AppLanguage Lang => Language == "de" ? AppLanguage.De : AppLanguage.En;
 
     public static readonly int[] Heights = { 720, 1080, 1440 };
     public static readonly int[] FpsOptions = { 30, 60 };
@@ -47,7 +53,7 @@ public sealed class AppSettings
 
     public static string HotkeyText(int k)
     {
-        if (k == 0) return "None";
+        if (k == 0) return L.T("None");
         var keys = (Keys)k;
         var parts = new List<string>();
         if (keys.HasFlag(Keys.Control)) parts.Add("Ctrl");
@@ -77,8 +83,9 @@ public sealed class AppSettings
         GameExe = (GameExe ?? "").Trim();
         if (!Enum.IsDefined(Capture)) Capture = CaptureMode.Display;
         BarItems = BarGeometry.Clean(BarItems);
+        if (Language != "en" && Language != "de") Language = L.SystemDefault == AppLanguage.De ? "de" : "en";
         if (string.IsNullOrWhiteSpace(OutputFolder))
-            OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ReplayBar");
+            OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "MYREC");
     }
 
     /// <summary>Video bitrate in kbit/s for the chosen resolution and frame rate.</summary>
@@ -109,6 +116,7 @@ public sealed class AppSettings
         catch (Exception ex) { Log.Write("Settings load failed: " + ex.Message); }
         s ??= new AppSettings();
         s.Normalize();
+        L.Lang = s.Lang;
         return s;
     }
 
@@ -128,21 +136,26 @@ public static class AppPaths
 
     public static void Init()
     {
-        DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReplayBar");
+        string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        DataDir = Path.Combine(local, "MYREC");
+        // The app was called ReplayBar before 1.4: take its data folder over once (ffmpeg, buffer, settings, thumbnails).
+        string oldDir = Path.Combine(local, "ReplayBar");
+        try { if (Directory.Exists(oldDir) && !Directory.Exists(DataDir)) Directory.Move(oldDir, DataDir); }
+        catch { }
         Directory.CreateDirectory(DataDir);
 
-        // Settings live in %LOCALAPPDATA%\ReplayBar. Older versions kept them next to the exe: move that file over once.
-        SettingsFile = Path.Combine(DataDir, "ReplayBar.settings.json");
-        string old = Path.Combine(AppContext.BaseDirectory, "ReplayBar.settings.json");
-        try
+        // Settings live in %LOCALAPPDATA%\MYREC. Older versions kept them next to the exe or under the old name: move them over once.
+        SettingsFile = Path.Combine(DataDir, "MYREC.settings.json");
+        foreach (var old in new[] { Path.Combine(DataDir, "ReplayBar.settings.json"), Path.Combine(AppContext.BaseDirectory, "ReplayBar.settings.json") })
         {
-            if (File.Exists(old))
+            try
             {
+                if (!File.Exists(old)) continue;
                 if (!File.Exists(SettingsFile)) File.Copy(old, SettingsFile);
                 File.Delete(old);
             }
+            catch { }
         }
-        catch { }
     }
 }
 
@@ -155,7 +168,7 @@ public static class Log
 
     public static void Init()
     {
-        _file = Path.Combine(AppPaths.DataDir, "replaybar.log");
+        _file = Path.Combine(AppPaths.DataDir, "myrec.log");
         try
         {
             if (File.Exists(_file) && new FileInfo(_file).Length > 2_000_000)

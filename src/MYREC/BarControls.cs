@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>Square icon button on the bar (MYSUITE "icon" button).</summary>
 public class BarButton : MsControl

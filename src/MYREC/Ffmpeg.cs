@@ -3,11 +3,11 @@ using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>
 /// Finds or unpacks ffmpeg.exe. The release build appends a gzip'd ffmpeg.exe to the end of
-/// ReplayBar.exe, followed by an 8-byte length and an 8-byte magic marker.
+/// MYREC.exe, followed by an 8-byte length and an 8-byte magic marker.
 /// </summary>
 public static class Ffmpeg
 {
@@ -21,7 +21,7 @@ public static class Ffmpeg
         error = null;
         try
         {
-            // 1. ffmpeg.exe next to ReplayBar.exe wins (lets users drop in their own build).
+            // 1. ffmpeg.exe next to MYREC.exe wins (lets users drop in their own build).
             string side = Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe");
             if (File.Exists(side)) { ExePath = side; return true; }
 
@@ -67,7 +67,7 @@ public static class Ffmpeg
                 }
                 catch { }
             }
-            error = "ffmpeg.exe was not found inside ReplayBar.exe or next to it.";
+            error = "ffmpeg.exe was not found inside MYREC.exe or next to it.";
             return false;
         }
         catch (Exception ex)
@@ -177,7 +177,7 @@ public static class Ffmpeg
     }
 }
 
-/// <summary>Kills all child ffmpeg processes when ReplayBar exits or crashes.</summary>
+/// <summary>Kills all child ffmpeg processes when MYREC exits or crashes.</summary>
 public static class JobObject
 {
     static IntPtr _job;

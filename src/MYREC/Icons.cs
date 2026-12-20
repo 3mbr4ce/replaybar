@@ -1,6 +1,6 @@
 using System.Drawing.Drawing2D;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>MYSUITE line icons: stroke ~2 at 18px, round caps and joins, no fill
 /// (the record dot is the one filled icon, as asked).</summary>

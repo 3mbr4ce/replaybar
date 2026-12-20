@@ -1,6 +1,6 @@
 using System.Drawing.Drawing2D;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>
 /// Live replica of the bar for Settings. Click an item to take it off the bar (or put it back),
@@ -135,8 +135,8 @@ public sealed class BarEditor : MsControl
             if (hb != _hoverBar || hp != _hoverPalette)
             {
                 _hoverBar = hb; _hoverPalette = hp;
-                string tip = hb >= 0 ? $"{BarGeometry.Name(_items[hb])}: click to remove, drag to move"
-                           : hp >= 0 ? (_palette[hp].source ? $"{BarGeometry.Name(_palette[hp].id)}: click or drag onto the bar to add" : $"{BarGeometry.Name(_palette[hp].id)}: click or drag onto the bar to add")
+                string tip = hb >= 0 ? L.F("{0}: click to remove, drag to move", BarGeometry.Name(_items[hb]))
+                           : hp >= 0 ? L.F("{0}: click or drag onto the bar to add", BarGeometry.Name(_palette[hp].id))
                            : null;
                 if (tip != _tipText) { _tipText = tip; _tip.SetToolTip(this, tip); }
             }
@@ -273,7 +273,7 @@ public sealed class BarEditor : MsControl
 
         // palette
         using (var f = Theme.Font(12 * s, FontStyle.Bold))
-            Theme.DrawSpaced(g, "NOT ON THE BAR", f, Theme.Muted, 0, _paletteRect.Top + P(2), 12 * s * 0.08f);
+            Theme.DrawSpaced(g, L.T("NOT ON THE BAR"), f, Theme.Muted, 0, _paletteRect.Top + P(2), 12 * s * 0.08f);
         for (int i = 0; i < _palette.Count; i++)
         {
             var (id, r, src) = _palette[i];
@@ -298,7 +298,7 @@ public sealed class BarEditor : MsControl
             using var b = new SolidBrush(Theme.Muted);
             var last = _palette[^1].rect;
             if (last.Right + P(180) < Width)
-                g.DrawString("All buttons are on the bar", f, b, last.Right + P(12), last.Top + P(10));
+                g.DrawString(L.T("All buttons are on the bar"), f, b, last.Right + P(12), last.Top + P(10));
         }
 
         // dragged item follows the cursor
@@ -332,7 +332,7 @@ public sealed class BarEditor : MsControl
             Theme.DrawRound(g, Theme.BorderHi, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 8 * s);
         }
         if (BarGeometry.IsSep(id)) BarGeometry.PaintSeparator(g, r, id == BarGeometry.Big, s);
-        else if (id == "timer") BarGeometry.PaintTimer(g, r, "00:00", Theme.Text, inPalette ? "Timer" : "Buffer 60s", Theme.Success, s);
+        else if (id == "timer") BarGeometry.PaintTimer(g, r, "00:00", Theme.Text, inPalette ? L.T("Timer") : L.F("Buffer {0}s", 60), Theme.Success, s);
         else
         {
             var icon = BarGeometry.Icon(id);

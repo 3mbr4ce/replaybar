@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 
-namespace ReplayBar;
+namespace MyRec;
 
 public enum RecState { Idle, Recording, Paused }
 
@@ -88,7 +88,7 @@ public sealed class CaptureEngine : IDisposable
         var screens = Screen.AllScreens;
         int i = Math.Min(_s.Display, screens.Length - 1);
         var b = screens[i].Bounds;
-        return new CaptureTarget(i, b, b, $"Display {i + 1}", 0);
+        return new CaptureTarget(i, b, b, L.F("Display {0}", i + 1), 0);
     }
 
     /// <summary>Called by the game detector. Pauses capture when the game isn't active,
@@ -158,7 +158,7 @@ public sealed class CaptureEngine : IDisposable
                 }
                 else break;
             }
-            LastError = "Screen capture could not start. See log: " + Log.FilePath;
+            LastError = L.T("Screen capture could not start. See log: ") + Log.FilePath;
             Fire();
         }
         finally { _pipelineGate.Release(); }
@@ -366,7 +366,7 @@ public sealed class CaptureEngine : IDisposable
             _ = Task.Run(async () =>
             {
                 await StopPipelineAsync();
-                if (wasRecording) LastError = "Capture stopped unexpectedly; recording was lost.";
+                if (wasRecording) LastError = L.T("Capture stopped unexpectedly; recording was lost.");
                 await EnsurePipelineAsync();
             });
         }
@@ -539,9 +539,9 @@ public sealed class CaptureEngine : IDisposable
             foreach (var c in chosen) _pinned.Add(c.Path);
         }
         if (chosen.Count == 0)
-            throw new InvalidOperationException(GameMode ? "No game footage captured yet." : "Nothing has been captured yet.");
+            throw new InvalidOperationException(GameMode ? L.T("No game footage captured yet.") : L.T("Nothing has been captured yet."));
 
-        string listFile = Path.Combine(Path.GetTempPath(), $"replaybar_{Guid.NewGuid():N}.txt");
+        string listFile = Path.Combine(Path.GetTempPath(), $"myrec_{Guid.NewGuid():N}.txt");
         try
         {
             File.WriteAllLines(listFile,
@@ -559,7 +559,7 @@ public sealed class CaptureEngine : IDisposable
             {
                 Log.Write($"Save failed ({r.exitCode}): {r.stderr}");
                 try { File.Delete(outPath); } catch { }
-                throw new IOException("Saving failed: " + FirstLine(r.stderr));
+                throw new IOException(L.T("Saving failed: ") + FirstLine(r.stderr));
             }
             Log.Write($"Saved {outPath} from {chosen.Count} segments");
             return outPath;

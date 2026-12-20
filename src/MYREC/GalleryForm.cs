@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>Grid of saved MP4s with thumbnails. Click to play in the default video player.</summary>
 public sealed class GalleryForm : Form
@@ -22,7 +22,7 @@ public sealed class GalleryForm : Form
     {
         _settings = settings;
         S = DeviceDpi / 96f;
-        Text = "ReplayBar Gallery";
+        Text = L.T("MYREC Gallery");
         Icon = AppIcon.Get();
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None;
@@ -31,13 +31,13 @@ public sealed class GalleryForm : Form
         ClientSize = new Size(P(1010), P(680));
         MinimumSize = new Size(P(560), P(420));
 
-        _top = new MsTopBar("Gallery");
+        _top = new MsTopBar(L.T("Gallery"));
 
         // toolbar: filter chips left, buttons right
         var toolbar = new Panel { Dock = DockStyle.Top, Height = P(56), BackColor = Theme.Bg };
-        _fAll = Chip("All", "all");
-        _fReplays = Chip("Replays", "replay");
-        _fRecordings = Chip("Recordings", "recording");
+        _fAll = Chip(L.T("All"), "all");
+        _fReplays = Chip(L.T("Replays"), "replay");
+        _fRecordings = Chip(L.T("Recordings"), "recording");
         int cx = P(16);
         foreach (var c in new[] { _fAll, _fReplays, _fRecordings })
         {
@@ -46,8 +46,8 @@ public sealed class GalleryForm : Form
             toolbar.Controls.Add(c);
             cx += w + P(8);
         }
-        var openFolder = new MsButton("Open folder") { Icon = Icons.Folder };
-        var refresh = new MsButton("Refresh") { Icon = Icons.Refresh };
+        var openFolder = new MsButton(L.T("Open folder")) { Icon = Icons.Folder };
+        var refresh = new MsButton(L.T("Refresh")) { Icon = Icons.Refresh };
         var ofs = openFolder.Preferred(S); var rs = refresh.Preferred(S);
         openFolder.Size = ofs; refresh.Size = rs;
         openFolder.Anchor = refresh.Anchor = AnchorStyles.Top | AnchorStyles.Right;
@@ -150,9 +150,9 @@ public sealed class GalleryForm : Form
             _ => files,
         };
         long bytes = files.Sum(f => f.Length);
-        _top.Chip.Set($"{files.Count} videos  ·  {FormatSize(bytes)}", files.Count > 0 ? Theme.Dot : Theme.Muted);
+        _top.Chip.Set($"{L.F("{0} videos", files.Count)}  ·  {FormatSize(bytes)}", files.Count > 0 ? Theme.Dot : Theme.Muted);
         _top.PerformLayout(); _top.Invalidate();
-        _fAll.Text = $"All  {files.Count}"; _fReplays.Text = $"Replays  {replays}"; _fRecordings.Text = $"Recordings  {recordings}";
+        _fAll.Text = $"{L.T("All")}  {files.Count}"; _fReplays.Text = $"{L.T("Replays")}  {replays}"; _fRecordings.Text = $"{L.T("Recordings")}  {recordings}";
         int cx = P(16);
         foreach (var c in new[] { _fAll, _fReplays, _fRecordings })
         {
@@ -172,8 +172,8 @@ public sealed class GalleryForm : Form
         }
         _grid.ResumeLayout();
         _empty.Text = files.Count == 0
-            ? $"No videos yet.\nSaved replays and recordings appear here.\n\n{_settings.OutputFolder}"
-            : "Nothing in this filter.";
+            ? L.T("No videos yet.\nSaved replays and recordings appear here.") + "\n\n" + _settings.OutputFolder
+            : L.T("Nothing in this filter.");
         _empty.Visible = shown.Count == 0;
         _grid.Visible = shown.Count > 0;
     }
@@ -224,20 +224,20 @@ public sealed class VideoTile : MsControl
     void ShowMenu(Point p)
     {
         var m = DarkMenuRenderer.Menu();
-        m.Items.Add("Play", null, (_, _) => Play());
-        m.Items.Add("Show in folder", null, (_, _) =>
+        m.Items.Add(L.T("Play"), null, (_, _) => Play());
+        m.Items.Add(L.T("Show in folder"), null, (_, _) =>
         {
             try { Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_file.FullName}\"") { UseShellExecute = true }); } catch { }
         });
-        m.Items.Add("Copy path", null, (_, _) => { try { Clipboard.SetText(_file.FullName); } catch { } });
+        m.Items.Add(L.T("Copy path"), null, (_, _) => { try { Clipboard.SetText(_file.FullName); } catch { } });
         m.Items.Add(new ToolStripSeparator());
-        m.Items.Add(new ToolStripMenuItem("Delete", null, (_, _) => Delete()) { Tag = "danger" });
+        m.Items.Add(new ToolStripMenuItem(L.T("Delete"), null, (_, _) => Delete()) { Tag = "danger" });
         m.Show(this, p);
     }
 
     void Delete()
     {
-        int c = MsDialog.Show(FindForm(), "Delete video", $"Delete {_file.Name}? It goes to the Recycle Bin.", new[] { "Cancel", "Delete" }, primary: -1, danger: 1);
+        int c = MsDialog.Show(FindForm(), L.T("Delete video"), L.F("Delete {0}? It goes to the Recycle Bin.", _file.Name), new[] { L.T("Cancel"), L.T("Delete") }, primary: -1, danger: 1);
         if (c != 1) return;
         try
         {
@@ -291,7 +291,7 @@ public sealed class VideoTile : MsControl
         bool replay = _file.Name.StartsWith("Replay", StringComparison.OrdinalIgnoreCase);
         using (var tf = Theme.Font(11 * s, FontStyle.Bold))
         {
-            string tag = replay ? "REPLAY" : "RECORDING";
+            string tag = replay ? L.T("REPLAY") : L.T("RECORDING");
             float tw = Theme.MeasureSpaced(g, tag, tf, 0.6f * s) + 12 * s;
             var tagR = new RectangleF(8 * s, 8 * s, tw, 18 * s);
             Theme.FillRound(g, Color.FromArgb(200, Theme.Bg), tagR, 9 * s);
@@ -316,12 +316,12 @@ public sealed class VideoTile : MsControl
         using var b2 = new SolidBrush(Theme.Muted);
         var fmt = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
         g.DrawString(Path.GetFileNameWithoutExtension(_file.Name), f1, b1, new RectangleF(10 * s, th + 9 * s, Width - 20 * s, 20 * s), fmt);
-        string sub = $"{_file.LastWriteTime:dd MMM yyyy, HH:mm}  ·  {GalleryForm.FormatSize(_file.Length)}";
+        string sub = $"{_file.LastWriteTime.ToString("dd MMM yyyy, HH:mm", L.Culture)}  ·  {GalleryForm.FormatSize(_file.Length)}";
         g.DrawString(sub, f2, b2, new RectangleF(10 * s, th + 30 * s, Width - 20 * s, 18 * s), fmt);
     }
 }
 
-/// <summary>Thumbnail + duration cache in %LOCALAPPDATA%\ReplayBar\thumbs.</summary>
+/// <summary>Thumbnail + duration cache in %LOCALAPPDATA%\MYREC\thumbs.</summary>
 public static class ThumbCache
 {
     static readonly SemaphoreSlim Gate = new(2, 2);

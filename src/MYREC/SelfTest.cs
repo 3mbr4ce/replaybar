@@ -1,16 +1,20 @@
 using System.Diagnostics;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>
-/// Headless check used by CI: ReplayBar.exe --selftest OUTDIR
+/// Headless check used by CI: MYREC.exe --selftest OUTDIR
 /// Fills the buffer, saves a replay, records with a pause, saves the recording, and checks the MP4s.
 /// </summary>
 static class SelfTest
 {
+    /// <summary>True while running --selftest or --screenshots (no first-start tutorial).</summary>
+    public static bool Active;
+
     public static int Run(string[] args)
     {
-        string outDir = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(Path.GetTempPath(), "replaybar_selftest");
+        Active = true;
+        string outDir = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(Path.GetTempPath(), "myrec_selftest");
         Directory.CreateDirectory(outDir);
         string report = Path.Combine(outDir, "selftest.txt");
         var lines = new List<string>();
@@ -97,9 +101,11 @@ static class SelfTest
         }
     }
 
-    /// <summary>ReplayBar.exe --screenshots OUTDIR VIDEODIR: renders the bar, settings, gallery and a dialog to PNGs (CI design check).</summary>
+    /// <summary>MYREC.exe --screenshots OUTDIR VIDEODIR: renders the bar, settings, gallery and a dialog to PNGs (CI design check).</summary>
     public static int Screenshots(string[] args)
     {
+        Active = true;
+        NativeMethods.Disabled = true; // let CopyFromScreen see our windows
         string outDir = Path.GetFullPath(args.Length > 1 ? args[1] : "shots");
         string videos = args.Length > 2 ? Path.GetFullPath(args[2]) : outDir;
         Directory.CreateDirectory(outDir);
@@ -123,6 +129,7 @@ static class SelfTest
         var bar = new BarForm(s, engine);
         bar.Show(); Pump(800);
         Snap(bar, "bar");
+        SnapTutorial(bar, "tutorial", Pump);
 
         var settings = new SettingsForm(s, engine);
         settings.Show(); Pump(1500);
@@ -152,7 +159,43 @@ static class SelfTest
 
         bar.Hide();
         bar.Dispose();
+
+        // German
+        L.Lang = AppLanguage.De;
+        var sd = s.Clone(); sd.Language = "de";
+        var barD = new BarForm(sd, engine);
+        barD.Show(); Pump(800);
+        Snap(barD, "bar_de");
+        SnapTutorial(barD, "tutorial_de", Pump);
+        var settingsD = new SettingsForm(sd, engine);
+        settingsD.Show(); Pump(1500);
+        using (var all = settingsD.RenderAll()) all.Save(Path.Combine(outDir, "settings_de.png"));
+        settingsD.Close();
+        var galleryD = new GalleryForm(sd);
+        galleryD.Show(); Pump(4000);
+        Snap(galleryD, "gallery_de");
+        galleryD.Close();
+        barD.Hide(); barD.Dispose();
+        L.Lang = AppLanguage.En;
         return 0;
+
+        void SnapTutorial(BarForm b, string name, Action<int> pump)
+        {
+            var t = b.TutorialForTest();
+            pump(700);
+            foreach (int i in new[] { 0, 2, t.Count - 2 })
+            {
+                t.GoTo(i); pump(600);
+                var area = t.CardBounds;
+                if (t.TargetRect is Rectangle tr) area = Rectangle.Union(area, tr);
+                area.Inflate(40, 40);
+                area.Intersect(SystemInformation.VirtualScreen);
+                using var shot = new Bitmap(area.Width, area.Height);
+                using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+                shot.Save(Path.Combine(outDir, $"{name}_{i + 1}.png"), System.Drawing.Imaging.ImageFormat.Png);
+            }
+            t.Stop(); pump(300);
+        }
     }
 
     static string Describe(string path)

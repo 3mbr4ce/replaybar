@@ -1,4 +1,4 @@
-namespace ReplayBar;
+namespace MyRec;
 
 public static class AppIcon
 {

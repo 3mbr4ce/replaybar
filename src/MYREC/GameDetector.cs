@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>Finds the game window to capture in the game-only modes.</summary>
 public static class GameDetector
@@ -15,7 +15,7 @@ public static class GameDetector
         "ApplicationFrameHost", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "SearchApp",
         "LockApp", "TextInputHost", "dwm", "Taskmgr", "mstsc", "msrdc", "obs64", "Discord", "Spotify",
         "steamwebhelper", "EpicGamesLauncher", "Teams", "ms-teams", "Zoom", "POWERPNT", "devenv", "Code",
-        "ReplayBar",
+        "ReplayBar", "MYREC",
     };
 
     static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal)

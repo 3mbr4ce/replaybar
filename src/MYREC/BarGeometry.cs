@@ -1,4 +1,4 @@
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>Bar item ids, presets and the shared layout math used by the real bar and the editor replica.</summary>
 public static class BarGeometry
@@ -28,20 +28,20 @@ public static class BarGeometry
 
     public static string Name(string id) => id switch
     {
-        "save" => "Save replay",
-        "timer" => "Timer",
-        "restart" => "Restart recording",
-        "record" => "Record / pause",
-        "confirm" => "Stop and save",
-        "audio" => "System audio",
-        "folder" => "Output folder",
-        "gallery" => "Gallery",
-        "settings" => "Settings",
-        "tray" => "Minimize to tray",
-        "pin" => "Keep bar on top",
-        "close" => "Exit",
-        Big => "Big separator",
-        Small => "Small separator",
+        "save" => L.T("Save replay"),
+        "timer" => L.T("Timer"),
+        "restart" => L.T("Restart recording"),
+        "record" => L.T("Record / pause"),
+        "confirm" => L.T("Stop and save"),
+        "audio" => L.T("System audio"),
+        "folder" => L.T("Output folder"),
+        "gallery" => L.T("Gallery"),
+        "settings" => L.T("Settings"),
+        "tray" => L.T("Minimize to tray"),
+        "pin" => L.T("Keep bar on top"),
+        "close" => L.T("Exit"),
+        Big => L.T("Big separator"),
+        Small => L.T("Small separator"),
         _ => id,
     };
 
@@ -128,8 +128,15 @@ public static class BarGeometry
 
     public static void PaintTimer(Graphics g, RectangleF r, string time, Color timeColor, string status, Color dot, float s)
     {
-        using var f1 = Theme.Font(17 * s, FontStyle.Bold);
-        using var f2 = Theme.Font(11 * s, FontStyle.Bold);
+        // Shrink the text to fit (German words are longer, e.g. "Gespeichert").
+        float fit(string t, float size, float room)
+        {
+            using var probe = Theme.Font(size, FontStyle.Bold);
+            float w = g.MeasureString(t, probe).Width;
+            return w > room ? Math.Max(size * room / w, size * 0.6f) : size;
+        }
+        using var f1 = Theme.Font(fit(time, 17 * s, r.Width - 4 * s), FontStyle.Bold);
+        using var f2 = Theme.Font(fit(status, 11 * s, r.Width - 15 * s), FontStyle.Bold);
         using var b1 = new SolidBrush(timeColor);
         using var b2 = new SolidBrush(Theme.Muted);
         var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };

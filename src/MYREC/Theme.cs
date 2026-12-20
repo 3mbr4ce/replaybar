@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>MYSUITE style tokens (dark only).</summary>
 public static class Theme
@@ -24,6 +24,7 @@ public static class Theme
     public static readonly Color Danger = Hex(0xDA373C);
 
     public const string Version = "1.3.0";
+    public const string AppName = "MYREC";
 
     static Color Hex(int rgb) => Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
 
@@ -91,26 +92,26 @@ public static class Theme
         return w;
     }
 
-    /// <summary>App logo: rounded square, "RB" mark, brand dot top-right.</summary>
+    /// <summary>App logo: rounded square, "MR" mark, brand dot top-right.</summary>
     public static void DrawLogo(Graphics g, RectangleF r)
     {
         FillRound(g, Bg, r, r.Width * 0.22f);
         DrawRound(g, Border, r, r.Width * 0.22f);
-        using var f = new Font("Segoe UI", r.Height * 0.42f, FontStyle.Bold, GraphicsUnit.Pixel);
+        using var f = new Font("Segoe UI", r.Height * 0.36f, FontStyle.Bold, GraphicsUnit.Pixel);
         using var b = new SolidBrush(Text);
         var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString("RB", f, b, new RectangleF(r.X, r.Y + r.Height * 0.05f, r.Width, r.Height), sf);
+        g.DrawString("MR", f, b, new RectangleF(r.X, r.Y + r.Height * 0.05f, r.Width, r.Height), sf);
         float d = r.Width * 0.14f;
         using var db = new SolidBrush(Dot);
         g.FillEllipse(db, r.X + r.Width * 0.8f - d / 2, r.Y + r.Height * 0.2f - d / 2, d, d);
     }
 
-    /// <summary>Footer tag: MYSUITE · REPLAYBAR v1.2.0 (app name in dot color).</summary>
+    /// <summary>Footer tag: MYSUITE · MYREC v1.4.0 (app name in dot color).</summary>
     public static void DrawFooter(Graphics g, Rectangle area, float scale)
     {
         using var f = new Font("Segoe UI Semibold", 11 * scale, FontStyle.Regular, GraphicsUnit.Pixel);
         float sp = 11 * scale * 0.06f;
-        string a = "MYSUITE · ", app = "REPLAYBAR", v = $" v{Version}";
+        string a = "MYSUITE · ", app = AppName, v = $" v{Version}";
         float w = MeasureSpaced(g, a, f, sp) + MeasureSpaced(g, app, f, sp) + MeasureSpaced(g, v, f, sp);
         float x = area.X + (area.Width - w) / 2, y = area.Y + (area.Height - f.Height) / 2f;
         DrawSpaced(g, a, f, Muted, x, y, sp); x += MeasureSpaced(g, a, f, sp);

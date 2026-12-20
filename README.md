@@ -1,6 +1,6 @@
-# ReplayBar
+# MYREC
 
-A small always-on-top bar for Windows 11 that works as a **replay buffer** ("Wiederholungsbuffer") and a **simple screen recorder**. One portable `ReplayBar.exe`, no install. Everything is saved as **MP4**.
+A small always-on-top bar for Windows 11 that works as a **replay buffer** ("Wiederholungsbuffer") and a **simple screen recorder**. One portable `MYREC.exe`, no install. Everything is saved as **MP4**.
 
 ## The bar (left to right)
 
@@ -26,7 +26,7 @@ A small always-on-top bar for Windows 11 that works as a **replay buffer** ("Wie
 | │ small separator | |
 | 📌 Pin | Keep the bar on top of all windows, or let other windows cover it |
 | │ small separator | |
-| ✕ Close | Exits ReplayBar |
+| ✕ Close | Exits MYREC |
 
 Hotkeys can be changed in Settings. Drag the bar by its timer or separators. Right-click the bar or the tray icon for more actions and the log. The look follows the MYSUITE style template.
 Clicking the bar does not take focus away from your game.
@@ -34,6 +34,12 @@ Clicking the bar does not take focus away from your game.
 ## Customizing the bar
 
 Settings → **Bar layout** shows a live copy of the bar. Click a button to take it off the bar or put it back, drag to reorder, and drag big or small separators onto the bar as often as you like. Pick **Default layout** or **Minimal layout** as a starting point, and **Horizontal** or **Vertical**. Everything you remove is still in the tray icon menu.
+
+## Language, tutorial and tray
+
+- English and German (Deutsch). The first start follows the Windows language; switch it in Settings → Language and help.
+- On first start a short tutorial dims the screen and highlights each part of the bar with a short explanation ("Next step" / "Exit tutorial"). Run it again from Settings or the tray menu.
+- Tray icon: click shows or hides the bar, double-click opens Settings, right-click lists every action.
 
 ## Capture source
 
@@ -55,20 +61,24 @@ The bar is a top-most window and re-asserts that every second. It shows over gam
 
 - Capture: FFmpeg `ddagrab` (Desktop Duplication API), falling back to `gdigrab`. Encoder: NVENC, AMF or Quick Sync when available, otherwise x264.
 - System audio: WASAPI loopback (NAudio) piped into FFmpeg as raw PCM.
-- FFmpeg writes 1-second MPEG-TS segments to `%LOCALAPPDATA%\ReplayBar\buffer`. Old segments are deleted once they fall out of the buffer window unless a recording needs them. Saving joins the segments into an MP4 without re-encoding, so saving is near instant.
-- Settings are stored in `%LOCALAPPDATA%\ReplayBar\ReplayBar.settings.json` (a file left next to the exe by older versions is moved there). Log: `%LOCALAPPDATA%\ReplayBar\replaybar.log`.
+- FFmpeg writes 1-second MPEG-TS segments to `%LOCALAPPDATA%\MYREC\buffer`. Old segments are deleted once they fall out of the buffer window unless a recording needs them. Saving joins the segments into an MP4 without re-encoding, so saving is near instant.
+- Settings are stored in `%LOCALAPPDATA%\MYREC\MYREC.settings.json`. Data from the old name (`%LOCALAPPDATA%\ReplayBar`) or a settings file next to the exe is moved there on first start. Log: `%LOCALAPPDATA%\MYREC\myrec.log`.
 
 Disk use for the buffer is roughly bitrate × buffer length (e.g. 1440p60 at 32 Mbit/s × 300 s ≈ 1.2 GB).
 
 ## Building
 
-CI (`.github/workflows/build.yml`) builds on `windows-latest`, appends a gzip'd FFmpeg to the exe, runs a capture self-test (`ReplayBar.exe --selftest <dir>`), and publishes a release whenever `<Version>` in the csproj is bumped.
+CI (`.github/workflows/build.yml`) builds on `windows-latest`, appends a gzip'd FFmpeg to the exe, runs a capture self-test (`MYREC.exe --selftest <dir>`), and publishes a release whenever `<Version>` in the csproj is bumped.
 
 Local build on Windows:
 
 ```
-dotnet publish src/ReplayBar/ReplayBar.csproj -c Release -o out
-python scripts/append_ffmpeg.py out/ReplayBar.exe path\to\ffmpeg.exe
+dotnet publish src/MYREC/MYREC.csproj -c Release -o out
+python scripts/append_ffmpeg.py out/MYREC.exe path\to\ffmpeg.exe
 ```
 
 FFmpeg is the GPL build from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds).
+
+## License notes
+
+MYREC bundles FFmpeg, built by [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) (GPL build). FFmpeg is licensed under the GPL; its source code is available at https://ffmpeg.org/download.html and https://github.com/FFmpeg/FFmpeg. NAudio is MIT licensed.

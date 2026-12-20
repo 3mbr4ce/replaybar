@@ -1,4 +1,4 @@
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>Base for MYSUITE controls: double-buffered, paints its parent's background.</summary>
 public abstract class MsControl : Control
@@ -324,7 +324,7 @@ public sealed class MsDropdown : MsControl
 {
     readonly List<(string text, object value)> _items = new();
     int _index = -1;
-    public string Placeholder = "Select…";
+    public string Placeholder = L.T("Select…");
     public event Action SelectionChanged;
 
     public MsDropdown() { Cursor = Cursors.Hand; SetStyle(ControlStyles.Selectable, true); TabStop = true; }
@@ -362,7 +362,7 @@ public sealed class MsDropdown : MsControl
             it.Click += (_, _) => SelectedIndex = idx;
             m.Items.Add(it);
         }
-        if (_items.Count == 0) m.Items.Add(new ToolStripMenuItem("(nothing to choose)") { Enabled = false });
+        if (_items.Count == 0) m.Items.Add(new ToolStripMenuItem(L.T("(nothing to choose)")) { Enabled = false });
         m.Show(this, new Point(0, Height + 2));
     }
 
@@ -463,8 +463,8 @@ public sealed class MsTopBar : Panel
         Theme.DrawLogo(g, new RectangleF(12 * s, (Height - 26 * s) / 2, 26 * s, 26 * s));
         using var f = Theme.Font(15 * s, FontStyle.Bold);
         float x = 48 * s, y = (Height - f.Height) / 2f;
-        Theme.DrawSpaced(g, "REPLAYBAR", f, Theme.Text, x, y, 15 * s * 0.08f);
-        x += Theme.MeasureSpaced(g, "REPLAYBAR", f, 15 * s * 0.08f) + 10 * s;
+        Theme.DrawSpaced(g, Theme.AppName, f, Theme.Text, x, y, 15 * s * 0.08f);
+        x += Theme.MeasureSpaced(g, Theme.AppName, f, 15 * s * 0.08f) + 10 * s;
         if (!string.IsNullOrEmpty(Title))
         {
             using var tf = Theme.Font(14 * s);

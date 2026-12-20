@@ -1,4 +1,4 @@
-namespace ReplayBar;
+namespace MyRec;
 
 /// <summary>Click, then press a key combination. Backspace/Delete clears, Esc cancels.</summary>
 public sealed class MsHotkeyBox : MsControl
@@ -32,7 +32,7 @@ public sealed class MsHotkeyBox : MsControl
         var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
         Theme.FillRound(g, Theme.Bg, r, 6 * S);
         Theme.DrawRound(g, _listening ? Theme.Accent : Hot ? Theme.BorderHi : Theme.Border, r, 6 * S);
-        string text = _listening ? "Press keys…  (Esc cancels, Backspace clears)" : AppSettings.HotkeyText(_value);
+        string text = _listening ? L.T("Press keys…  (Esc cancels, Backspace clears)") : AppSettings.HotkeyText(_value);
         using var f = Theme.Font(14 * S, _listening || _value == 0 ? FontStyle.Regular : FontStyle.Bold);
         using var b = new SolidBrush(_listening || _value == 0 ? Theme.Muted : Theme.Text);
         var fmt = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
@@ -94,7 +94,7 @@ public sealed class SettingsForm : Form
     MsCard _bufferCard, _captureCard;
 
     readonly System.Windows.Forms.Timer _previewTimer = new() { Interval = 1000 };
-    readonly string _previewFile = Path.Combine(Path.GetTempPath(), $"replaybar_preview_{Environment.ProcessId}.jpg");
+    readonly string _previewFile = Path.Combine(Path.GetTempPath(), $"myrec_preview_{Environment.ProcessId}.jpg");
     string _lastPreviewSeg;
     bool _previewBusy;
 
@@ -106,7 +106,7 @@ public sealed class SettingsForm : Form
         _current = current;
         S = DeviceDpi / 96f;
 
-        Text = "ReplayBar Settings";
+        Text = L.T("MYREC Settings");
         Icon = AppIcon.Get();
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -141,7 +141,7 @@ public sealed class SettingsForm : Form
     {
         int colW = P(420), gap = P(12), margin = P(16);
         _colW = colW; _gap = gap; _margin = margin;
-        _top = new MsTopBar("Settings");
+        _top = new MsTopBar(L.T("Settings"));
         _content = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg };
         int top = margin;
         int leftX = margin, rightX = margin + colW + gap;
@@ -150,8 +150,8 @@ public sealed class SettingsForm : Form
         int y = top;
 
         // ---- Replay buffer
-        _bufferCard = new MsCard("Replay buffer") { Bounds = new Rectangle(leftX, y, colW, P(128)) };
-        _bufferOn = new MsCheck("Replay buffer on") { Sub = "Keeps the last seconds ready to save", Checked = _current.BufferEnabled, Bounds = new Rectangle(P(14), P(40), colW - P(28), P(40)) };
+        _bufferCard = new MsCard(L.T("Replay buffer")) { Bounds = new Rectangle(leftX, y, colW, P(128)) };
+        _bufferOn = new MsCheck(L.T("Replay buffer on")) { Sub = L.T("Keeps the last seconds ready to save"), Checked = _current.BufferEnabled, Bounds = new Rectangle(P(14), P(40), colW - P(28), P(40)) };
         _bufferLen = new MsSlider { Minimum = 5, Maximum = 300, Step = 5, Format = v => $"{v} s", Bounds = new Rectangle(P(14), P(84), colW - P(28), P(32)) };
         _bufferLen.Value = _current.BufferSeconds;
         _bufferOn.CheckedChanged += () => { _bufferLen.Enabled = _bufferOn.Checked; UpdateBufferValue(); };
@@ -163,10 +163,10 @@ public sealed class SettingsForm : Form
         y += _bufferCard.Height + gap;
 
         // ---- Video
-        var video = new MsCard("Video") { Bounds = new Rectangle(leftX, y, colW, P(112)) };
+        var video = new MsCard(L.T("Video")) { Bounds = new Rectangle(leftX, y, colW, P(112)) };
         int half = (colW - P(28) - P(10)) / 2;
-        var lr = Lbl("Resolution"); lr.Bounds = new Rectangle(P(14), P(38), half, P(20));
-        var lf = Lbl("Frame rate"); lf.Bounds = new Rectangle(P(14) + half + P(10), P(38), half, P(20));
+        var lr = Lbl(L.T("Resolution")); lr.Bounds = new Rectangle(P(14), P(38), half, P(20));
+        var lf = Lbl(L.T("Frame rate")); lf.Bounds = new Rectangle(P(14) + half + P(10), P(38), half, P(20));
         _res = new MsDropdown { Bounds = new Rectangle(P(14), P(62), half, P(36)) };
         _res.SetItems(AppSettings.Heights.Select(h => ($"{h}p", (object)h)), _current.Height);
         _fps = new MsDropdown { Bounds = new Rectangle(P(14) + half + P(10), P(62), half, P(36)) };
@@ -176,7 +176,7 @@ public sealed class SettingsForm : Form
         y += video.Height + gap;
 
         // ---- Hotkeys
-        var hk = new MsCard("Hotkeys") { Bounds = new Rectangle(leftX, y, colW, P(196)) };
+        var hk = new MsCard(L.T("Hotkeys")) { Bounds = new Rectangle(leftX, y, colW, P(196)) };
         int lw = P(150);
         int hy = P(40);
         void HkRow(string label, MsHotkeyBox box)
@@ -189,49 +189,72 @@ public sealed class SettingsForm : Form
         _hkSave = new MsHotkeyBox { Value = _current.HotkeySave };
         _hkRecord = new MsHotkeyBox { Value = _current.HotkeyRecord };
         _hkConfirm = new MsHotkeyBox { Value = _current.HotkeyConfirm };
-        HkRow("Save replay", _hkSave);
-        HkRow("Record / pause", _hkRecord);
-        HkRow("Stop and save", _hkConfirm);
-        var hkHint = Lbl("Click a box, then press the keys. Backspace clears it.");
+        HkRow(L.T("Save replay"), _hkSave);
+        HkRow(L.T("Record / pause"), _hkRecord);
+        HkRow(L.T("Stop and save"), _hkConfirm);
+        var hkHint = Lbl(L.T("Click a box, then press the keys. Backspace clears it."));
         hkHint.Bounds = new Rectangle(P(14), hy - P(4), colW - P(28), P(20));
         hk.Controls.Add(hkHint);
         _content.Controls.Add(hk);
         y += hk.Height + gap;
 
         // ---- Output
-        var output = new MsCard("Output") { Bounds = new Rectangle(leftX, y, colW, P(92)) };
-        var browse = new MsButton("Browse") { Icon = Icons.Folder };
+        var output = new MsCard(L.T("Output")) { Bounds = new Rectangle(leftX, y, colW, P(92)) };
+        var browse = new MsButton(L.T("Browse")) { Icon = Icons.Folder };
         var bs = browse.Preferred(S);
         _folder = new MsInput { Bounds = new Rectangle(P(14), P(40), colW - P(28) - bs.Width - P(8), P(36)) };
         _folder.Box.Text = _current.OutputFolder;
         browse.Bounds = new Rectangle(colW - P(14) - bs.Width, P(40), bs.Width, P(36));
         browse.Click += (_, _) =>
         {
-            using var d = new FolderBrowserDialog { SelectedPath = _folder.Box.Text, UseDescriptionForTitle = true, Description = "Where to save MP4 files" };
+            using var d = new FolderBrowserDialog { SelectedPath = _folder.Box.Text, UseDescriptionForTitle = true, Description = L.T("Where to save MP4 files") };
             if (d.ShowDialog(this) == DialogResult.OK) _folder.Box.Text = d.SelectedPath;
         };
         output.Controls.AddRange(new Control[] { _folder, browse });
         _content.Controls.Add(output);
-        int leftBottom = y + output.Height;
+        y += output.Height + gap;
+
+        // ---- Language and help
+        var lang = new MsCard(L.T("Language and help")) { Bounds = new Rectangle(leftX, y, colW, P(150)) };
+        _language = _current.Language == "de" ? "de" : "en";
+        _langEn = new MsChip { Cursor = Cursors.Hand }; _langEn.Set("English", Color.Transparent);
+        _langDe = new MsChip { Cursor = Cursors.Hand }; _langDe.Set("Deutsch", Color.Transparent);
+        int lw1 = _langEn.PreferredWidth(S), lw2 = _langDe.PreferredWidth(S);
+        _langEn.Bounds = new Rectangle(P(14), P(42), lw1, P(30));
+        _langDe.Bounds = new Rectangle(P(14) + lw1 + P(6), P(42), lw2, P(30));
+        _langEn.Click += (_, _) => SetLanguage("en");
+        _langDe.Click += (_, _) => SetLanguage("de");
+        SetLanguage(_language);
+        var langNote = Lbl(L.T("The language changes when you press Save."));
+        langNote.Bounds = new Rectangle(P(14) + lw1 + lw2 + P(18), P(42), colW - lw1 - lw2 - P(46), P(30));
+        var tut = new MsButton(L.T("Start tutorial"));
+        var ts = tut.Preferred(S);
+        tut.Bounds = new Rectangle(P(14), P(94), ts.Width, P(36));
+        tut.Click += (_, _) => TutorialRequested?.Invoke();
+        var tutNote = Lbl(L.T("Shows where everything is, step by step."));
+        tutNote.Bounds = new Rectangle(P(14) + ts.Width + P(12), P(94), colW - ts.Width - P(40), P(36));
+        lang.Controls.AddRange(new Control[] { _langEn, _langDe, langNote, tut, tutNote });
+        _content.Controls.Add(lang);
+        int leftBottom = y + lang.Height;
 
         // ================= right column =================
         y = top;
 
         // ---- Capture
-        _captureCard = new MsCard("Capture") { Bounds = new Rectangle(rightX, y, colW, P(300)) };
+        _captureCard = new MsCard(L.T("Capture")) { Bounds = new Rectangle(rightX, y, colW, P(300)) };
         int oy = P(40), ow = colW - P(28), oh = P(52);
-        _modeDisplay = new MsOption("Whole display", "Records everything on one monitor") { Bounds = new Rectangle(P(14), oy, ow, oh) };
-        _modeAuto = new MsOption("Game only: automatic", "Detects the active fullscreen or borderless game") { Bounds = new Rectangle(P(14), oy + oh + P(8), ow, oh) };
-        _modeManual = new MsOption("Game only: pick the game", "Choose the game's exe from running apps") { Bounds = new Rectangle(P(14), oy + 2 * (oh + P(8)), ow, oh) };
+        _modeDisplay = new MsOption(L.T("Whole display"), L.T("Records everything on one monitor")) { Bounds = new Rectangle(P(14), oy, ow, oh) };
+        _modeAuto = new MsOption(L.T("Game only: automatic"), L.T("Detects the active fullscreen or borderless game")) { Bounds = new Rectangle(P(14), oy + oh + P(8), ow, oh) };
+        _modeManual = new MsOption(L.T("Game only: pick the game"), L.T("Choose the game's exe from running apps")) { Bounds = new Rectangle(P(14), oy + 2 * (oh + P(8)), ow, oh) };
         int sy = oy + 3 * (oh + P(8)) + P(4);
-        _sourceLabel = Lbl("Display"); _sourceLabel.Bounds = new Rectangle(P(14), sy, ow, P(20));
+        _sourceLabel = Lbl(L.T("Display")); _sourceLabel.Bounds = new Rectangle(P(14), sy, ow, P(20));
         _display = new MsDropdown { Bounds = new Rectangle(P(14), sy + P(24), ow, P(36)) };
         var screens = Screen.AllScreens;
-        _display.SetItems(screens.Select((sc, i) => ($"Display {i + 1}  ·  {sc.Bounds.Width}×{sc.Bounds.Height}{(sc.Primary ? "  ·  main" : "")}", (object)i)),
+        _display.SetItems(screens.Select((sc, i) => ($"{L.F("Display {0}", i + 1)}  ·  {sc.Bounds.Width}×{sc.Bounds.Height}{(sc.Primary ? "  ·  " + L.T("main") : "")}", (object)i)),
             Math.Min(_current.Display, screens.Length - 1));
         _refreshApps = new MsButton("") { Icon = Icons.Refresh, Bounds = new Rectangle(colW - P(14) - P(36), sy + P(24), P(36), P(36)) };
-        new ToolTip().SetToolTip(_refreshApps, "Refresh the list of running apps");
-        _gameExe = new MsDropdown { Bounds = new Rectangle(P(14), sy + P(24), ow - P(44), P(36)), Placeholder = "Pick a running game…" };
+        new ToolTip().SetToolTip(_refreshApps, L.T("Refresh the list of running apps"));
+        _gameExe = new MsDropdown { Bounds = new Rectangle(P(14), sy + P(24), ow - P(44), P(36)), Placeholder = L.T("Pick a running game…") };
         _refreshApps.Click += (_, _) => FillApps(_gameExe.SelectedValue as string ?? _current.GameExe);
         FillApps(_current.GameExe);
         _captureCard.Height = sy + P(24) + P(36) + P(14);
@@ -244,7 +267,7 @@ public sealed class SettingsForm : Form
 
         // ---- Live preview
         int pw = colW - P(28), ph = pw * 9 / 16;
-        var prev = new MsCard("Live preview") { Bounds = new Rectangle(rightX, y, colW, P(40) + ph + P(8) + P(40) + P(10)) };
+        var prev = new MsCard(L.T("Live preview")) { Bounds = new Rectangle(rightX, y, colW, P(40) + ph + P(8) + P(40) + P(10)) };
         int rightBottom = prev.Bottom;
         if (rightBottom > leftBottom) { hk.Height += rightBottom - leftBottom; output.Top += rightBottom - leftBottom; leftBottom = rightBottom; }
         else prev.Height += leftBottom - rightBottom;
@@ -259,7 +282,7 @@ public sealed class SettingsForm : Form
                 using var f = Theme.Font(12 * S);
                 using var b = new SolidBrush(Theme.Muted);
                 var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                e.Graphics.DrawString("No picture yet", f, b, _preview.ClientRectangle, sf);
+                e.Graphics.DrawString(L.T("No picture yet"), f, b, _preview.ClientRectangle, sf);
             }
         };
         _previewStatus = Lbl(""); _previewStatus.TextAlign = ContentAlignment.TopLeft;
@@ -270,17 +293,15 @@ public sealed class SettingsForm : Form
         _columnsBottom = leftBottom;
 
         // ---- Bar layout editor
-        _barCard = new MsCard("Bar layout");
-        _barHint = Lbl("Click a button to take it off the bar or put it back. The pin button switches keep-on-top right from the bar. Drag to reorder, and drag big or small separators " +
-                       "onto the bar as often as you like. Everything you remove stays in the tray icon menu " +
-                       "(right-click the ReplayBar icon in the taskbar tray).");
+        _barCard = new MsCard(L.T("Bar layout"));
+        _barHint = Lbl(L.T("Click a button to take it off the bar or put it back. The pin button switches keep-on-top right from the bar. Drag to reorder, and drag big or small separators onto the bar as often as you like. Everything you remove stays in the tray icon menu (right-click the MYREC icon in the taskbar tray; double-click it for Settings)."));
         _barHint.TextAlign = ContentAlignment.TopLeft;
-        _orientH = new MsChip { Cursor = Cursors.Hand }; _orientH.Set("Horizontal", Color.Transparent);
-        _orientV = new MsChip { Cursor = Cursors.Hand }; _orientV.Set("Vertical", Color.Transparent);
-        _presetDefault = new MsButton("Default layout");
-        _presetMinimal = new MsButton("Minimal layout");
+        _orientH = new MsChip { Cursor = Cursors.Hand }; _orientH.Set(L.T("Horizontal"), Color.Transparent);
+        _orientV = new MsChip { Cursor = Cursors.Hand }; _orientV.Set(L.T("Vertical"), Color.Transparent);
+        _presetDefault = new MsButton(L.T("Default layout"));
+        _presetMinimal = new MsButton(L.T("Minimal layout"));
         _editor = new BarEditor(_current.BarItems, _current.BarVertical);
-        _onTop = new MsCheck("Keep the bar on top of all windows") { Checked = _current.BarOnTop };
+        _onTop = new MsCheck(L.T("Keep the bar on top of all windows")) { Checked = _current.BarOnTop };
         _orientH.Click += (_, _) => SetVertical(false);
         _orientV.Click += (_, _) => SetVertical(true);
         _presetDefault.Click += (_, _) => _editor.SetItems(BarGeometry.Default);
@@ -291,11 +312,11 @@ public sealed class SettingsForm : Form
 
         // ---- Bottom: note + Cancel/Save, then the footer tag
         var bottom = new Panel { Dock = DockStyle.Bottom, Height = P(60), BackColor = Theme.Bg };
-        var save = new MsButton("Save", MsButtonKind.Primary);
-        var cancel = new MsButton("Cancel");
+        var save = new MsButton(L.T("Save"), MsButtonKind.Primary);
+        var cancel = new MsButton(L.T("Cancel"));
         var ss = save.Preferred(S); var cs = cancel.Preferred(S);
         save.Size = ss; cancel.Size = cs;
-        var note = Lbl("The preview shows the current settings. Press Save to apply changes.");
+        var note = Lbl(L.T("The preview shows the current settings. Press Save to apply changes."));
         note.BackColor = Theme.Bg;
         bottom.Controls.AddRange(new Control[] { note, cancel, save });
         bottom.Layout += (_, _) =>
@@ -317,7 +338,19 @@ public sealed class SettingsForm : Form
     Panel _content;
     MsCard _barCard;
     Label _barHint;
-    MsChip _orientH, _orientV;
+    MsChip _orientH, _orientV, _langEn, _langDe;
+    string _language;
+
+    /// <summary>Raised by the "Start tutorial" button; the bar runs the tour.</summary>
+    public event Action TutorialRequested;
+
+    void SetLanguage(string code)
+    {
+        _language = code;
+        _langEn.Tag = code == "en" ? "active" : null;
+        _langDe.Tag = code == "de" ? "active" : null;
+        _langEn.Invalidate(); _langDe.Invalidate();
+    }
     MsButton _presetDefault, _presetMinimal;
     BarEditor _editor;
     MsCheck _onTop;
@@ -441,7 +474,7 @@ public sealed class SettingsForm : Form
 
     void UpdateBufferValue()
     {
-        _bufferCard.Value = _bufferOn.Checked ? $"{_bufferLen.Value} s" : "Off";
+        _bufferCard.Value = _bufferOn.Checked ? $"{_bufferLen.Value} s" : L.T("Off");
         _bufferCard.Invalidate();
     }
 
@@ -451,7 +484,7 @@ public sealed class SettingsForm : Form
         _display.Visible = display;
         _gameExe.Visible = _refreshApps.Visible = manual;
         _sourceLabel.Visible = display || manual;
-        _sourceLabel.Text = display ? "Display" : "Game";
+        _sourceLabel.Text = display ? L.T("Display") : L.T("Game");
         if (manual && _gameExe.SelectedIndex < 0) FillApps(_current.GameExe);
     }
 
@@ -460,7 +493,7 @@ public sealed class SettingsForm : Form
         var items = GameDetector.RunningApps().Select(a => ($"{a.exe}  ·  {a.title}", (object)a.exe)).ToList();
         // Keep the saved game in the list even when it isn't running right now.
         if (!string.IsNullOrEmpty(selected) && !items.Any(i => string.Equals((string)i.Item2, selected, StringComparison.OrdinalIgnoreCase)))
-            items.Insert(0, ($"{selected}  ·  not running", selected));
+            items.Insert(0, ($"{selected}  ·  {L.T("not running")}", selected));
         var match = items.Select(i => (string)i.Item2).FirstOrDefault(v => string.Equals(v, selected, StringComparison.OrdinalIgnoreCase));
         _gameExe.SetItems(items, match);
     }
@@ -477,7 +510,7 @@ public sealed class SettingsForm : Form
         r.GameExe = _gameExe.SelectedValue as string ?? _current.GameExe;
         if (r.Capture == CaptureMode.GameManual && string.IsNullOrEmpty(r.GameExe))
         {
-            MsDialog.Show(this, "ReplayBar", "Pick the game from the list first (start the game, then press the refresh button).", new[] { "OK" });
+            MsDialog.Show(this, Theme.AppName, L.T("Pick the game from the list first (start the game, then press the refresh button)."), new[] { "OK" });
             return;
         }
         r.HotkeySave = _hkSave.Value;
@@ -486,13 +519,14 @@ public sealed class SettingsForm : Form
         var hks = new[] { r.HotkeySave, r.HotkeyRecord, r.HotkeyConfirm }.Where(k => k != 0).ToList();
         if (hks.Count != hks.Distinct().Count())
         {
-            MsDialog.Show(this, "ReplayBar", "Two actions use the same hotkey. Give each one its own.", new[] { "OK" });
+            MsDialog.Show(this, Theme.AppName, L.T("Two actions use the same hotkey. Give each one its own."), new[] { "OK" });
             return;
         }
         r.OutputFolder = _folder.Box.Text.Trim();
         r.BarItems = _editor.Items;
         r.BarVertical = _editor.Vertical;
         r.BarOnTop = _onTop.Checked;
+        r.Language = _language;
         r.Normalize();
         Result = r;
         DialogResult = DialogResult.OK;
@@ -510,12 +544,12 @@ public sealed class SettingsForm : Form
     void UpdateChip()
     {
         var game = _engine.GameTarget;
-        if (_engine.State == RecState.Recording) _top.Chip.Set("Recording", Theme.Danger);
-        else if (_engine.State == RecState.Paused) _top.Chip.Set("Paused", Theme.Warning);
-        else if (_engine.LastError != null) _top.Chip.Set("Capture error", Theme.Danger);
-        else if (_engine.PipelineRunning) _top.Chip.Set(_engine.GameMode && game != null ? $"Capturing {game.Name}" : "Buffering", Theme.Success);
-        else if (_engine.GameMode) _top.Chip.Set("Waiting for game", Theme.Warning);
-        else _top.Chip.Set("Idle", Theme.Muted);
+        if (_engine.State == RecState.Recording) _top.Chip.Set(L.T("Recording"), Theme.Danger);
+        else if (_engine.State == RecState.Paused) _top.Chip.Set(L.T("Paused"), Theme.Warning);
+        else if (_engine.LastError != null) _top.Chip.Set(L.T("Capture error"), Theme.Danger);
+        else if (_engine.PipelineRunning) _top.Chip.Set(_engine.GameMode && game != null ? L.F("Capturing {0}", game.Name) : L.T("Buffering"), Theme.Success);
+        else if (_engine.GameMode) _top.Chip.Set(L.T("Waiting for game"), Theme.Warning);
+        else _top.Chip.Set(L.T("Idle"), Theme.Muted);
         _top.PerformLayout();
         _top.Invalidate();
     }
@@ -532,14 +566,14 @@ public sealed class SettingsForm : Form
             if (!_engine.PipelineRunning)
             {
                 status = _engine.LastError ?? (_engine.GameMode
-                    ? "Waiting for the game. Nothing is captured right now. Switch to your game, then come back to see it here."
-                    : "Capture is idle (replay buffer is off and nothing is recording).");
+                    ? L.T("Waiting for the game. Nothing is captured right now. Switch to your game, then come back to see it here.")
+                    : L.T("Capture is idle (replay buffer is off and nothing is recording)."));
             }
             else
             {
                 status = _engine.GameMode && game != null
-                    ? $"Capturing {game.Name}  ·  {game.Region.Width}×{game.Region.Height}"
-                    : "Capturing the whole display.";
+                    ? $"{L.F("Capturing {0}", game.Name)}  ·  {game.Region.Width}×{game.Region.Height}"
+                    : L.T("Capturing the whole display.");
             }
             _previewStatus.Text = status;
 

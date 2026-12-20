@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace ReplayBar;
+namespace MyRec;
 
 public sealed class BarForm : Form
 {
@@ -12,6 +12,7 @@ public sealed class BarForm : Form
     readonly NotifyIcon _tray;
     readonly ContextMenuStrip _menu;
     readonly ToastForm _toast = new();
+    readonly System.Windows.Forms.Timer _trayClick = new();
     ToolStripMenuItem _miShow, _miRecord, _miConfirm, _miRestart, _miAudio, _miPin;
 
     BarButton _saveReplay, _restart, _record, _confirm, _audio, _folder, _gallery, _cog, _toTray, _pin, _close;
@@ -31,7 +32,7 @@ public sealed class BarForm : Form
         _settings = settings;
         _engine = engine;
 
-        Text = "ReplayBar";
+        Text = Theme.AppName;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         TopMost = settings.BarOnTop;
@@ -45,43 +46,87 @@ public sealed class BarForm : Form
         MouseDown += DragMouseDown;
 
         _menu = DarkMenuRenderer.Menu();
-        _miShow = new ToolStripMenuItem("Hide to tray", null, (_, _) => ToggleVisible());
-        _menu.Items.Add(_miShow);
-        _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add("Save replay", null, (_, _) => SaveReplay());
-        _miRecord = new ToolStripMenuItem("Start recording", null, (_, _) => ToggleRecord());
-        _menu.Items.Add(_miRecord);
-        _miConfirm = new ToolStripMenuItem("Stop and save recording", null, (_, _) => ConfirmRecording());
-        _menu.Items.Add(_miConfirm);
-        _miRestart = new ToolStripMenuItem("Restart recording", null, (_, _) => RestartRecording());
-        _menu.Items.Add(_miRestart);
-        _miAudio = new ToolStripMenuItem("System audio", null, (_, _) => ToggleAudio());
-        _menu.Items.Add(_miAudio);
-        _miPin = new ToolStripMenuItem("Keep bar on top", null, (_, _) => TogglePin());
-        _menu.Items.Add(_miPin);
-        _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add("Gallery", null, (_, _) => OpenGallery());
-        _menu.Items.Add("Open output folder", null, (_, _) => OpenFolder());
-        _menu.Items.Add("Settings", null, (_, _) => OpenSettings());
-        _menu.Items.Add("Open log", null, (_, _) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch { } });
-        _menu.Items.Add(new ToolStripSeparator());
-        _menu.Items.Add(new ToolStripMenuItem("Exit ReplayBar", null, (_, _) => ExitApp()) { Tag = "danger" });
+        BuildMenu();
         _menu.Opening += (_, _) =>
         {
-            _miShow.Text = Visible ? "Hide to tray" : "Show bar";
-            _miRecord.Text = _engine.State switch { RecState.Recording => "Pause recording", RecState.Paused => "Resume recording", _ => "Start recording" };
+            _miShow.Text = Visible ? L.T("Hide to tray") : L.T("Show bar");
+            _miRecord.Text = _engine.State switch { RecState.Recording => L.T("Pause recording"), RecState.Paused => L.T("Resume recording"), _ => L.T("Start recording") };
             _miConfirm.Enabled = _miRestart.Enabled = _engine.State != RecState.Idle;
-            _miPin.Text = _settings.BarOnTop ? "Keep bar on top: on (turn off)" : "Keep bar on top: off (turn on)";
-            _miAudio.Text = _settings.RecordAudio ? "System audio: on (turn off)" : "System audio: off (turn on)";
+            _miPin.Text = _settings.BarOnTop ? L.T("Keep bar on top: on (turn off)") : L.T("Keep bar on top: off (turn on)");
+            _miAudio.Text = _settings.RecordAudio ? L.T("System audio: on (turn off)") : L.T("System audio: off (turn on)");
         };
         ContextMenuStrip = _menu;
 
-        _tray = new NotifyIcon { Icon = AppIcon.Get(), Text = "ReplayBar", Visible = true, ContextMenuStrip = _menu };
-        _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ToggleVisible(); };
+        _tray = new NotifyIcon { Icon = AppIcon.Get(), Text = Theme.AppName, Visible = true, ContextMenuStrip = _menu };
+        // Single click shows/hides the bar, double-click opens Settings. The single click waits for the
+        // double-click time so a double-click doesn't also flash the bar.
+        _trayClick.Interval = Math.Max(100, SystemInformation.DoubleClickTime);
+        _trayClick.Tick += (_, _) => { _trayClick.Stop(); ToggleVisible(); };
+        _tray.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) { _trayClick.Stop(); _trayClick.Start(); } };
+        _tray.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            _trayClick.Stop();
+            OpenSettings();
+        };
 
         _engine.Changed += () => { if (IsHandleCreated) BeginInvoke(new Action(RefreshUi)); };
         _uiTimer.Tick += (_, _) => OnTick();
         _uiTimer.Start();
+    }
+
+    void BuildMenu()
+    {
+        _menu.Items.Clear();
+        _miShow = new ToolStripMenuItem(L.T("Hide to tray"), null, (_, _) => ToggleVisible());
+        _menu.Items.Add(_miShow);
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(L.T("Save replay"), null, (_, _) => SaveReplay());
+        _miRecord = new ToolStripMenuItem(L.T("Start recording"), null, (_, _) => ToggleRecord());
+        _menu.Items.Add(_miRecord);
+        _miConfirm = new ToolStripMenuItem(L.T("Stop and save recording"), null, (_, _) => ConfirmRecording());
+        _menu.Items.Add(_miConfirm);
+        _miRestart = new ToolStripMenuItem(L.T("Restart recording"), null, (_, _) => RestartRecording());
+        _menu.Items.Add(_miRestart);
+        _miAudio = new ToolStripMenuItem(L.T("System audio"), null, (_, _) => ToggleAudio());
+        _menu.Items.Add(_miAudio);
+        _miPin = new ToolStripMenuItem(L.T("Keep bar on top"), null, (_, _) => TogglePin());
+        _menu.Items.Add(_miPin);
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(L.T("Gallery"), null, (_, _) => OpenGallery());
+        _menu.Items.Add(L.T("Open output folder"), null, (_, _) => OpenFolder());
+        var settings = new ToolStripMenuItem(L.T("Settings"), null, (_, _) => OpenSettings());
+        settings.Font = new Font(_menu.Font, FontStyle.Bold); // default action of a tray double-click
+        _menu.Items.Add(settings);
+        _menu.Items.Add(L.T("Start tutorial"), null, (_, _) => StartTutorial());
+        _menu.Items.Add(L.T("Open log"), null, (_, _) => { try { Process.Start(new ProcessStartInfo(Log.FilePath) { UseShellExecute = true }); } catch { } });
+        _menu.Items.Add(new ToolStripSeparator());
+        _menu.Items.Add(new ToolStripMenuItem(L.T("Exit MYREC"), null, (_, _) => ExitApp()) { Tag = "danger" });
+    }
+
+    /// <summary>Re-applies every text that is set once (menu, fixed tooltips) after a language change.</summary>
+    void ApplyLanguage()
+    {
+        BuildMenu();
+        SetStaticTips();
+        if (_galleryForm != null && !_galleryForm.IsDisposed)
+        {
+            var b = _galleryForm.Bounds;
+            _galleryForm.Close();
+            OpenGallery();
+            _galleryForm.Bounds = b;
+        }
+        RefreshUi();
+    }
+
+    void SetStaticTips()
+    {
+        _tip.SetToolTip(_restart, L.T("Restart recording: discard and record again"));
+        _tip.SetToolTip(_folder, L.T("Open output folder"));
+        _tip.SetToolTip(_gallery, L.T("Gallery"));
+        _tip.SetToolTip(_cog, L.T("Settings"));
+        _tip.SetToolTip(_toTray, L.T("Minimize to tray"));
+        _tip.SetToolTip(_close, L.T("Exit MYREC"));
     }
 
     // ----------------------------------------------------------------- layout
@@ -100,19 +145,19 @@ public sealed class BarForm : Form
             return b;
         }
 
-        _saveReplay = B("Save replay", Icons.SaveReplay, SaveReplay);
+        _saveReplay = B(L.T("Save replay"), Icons.SaveReplay, SaveReplay);
         _timer = new TimerDisplay();
         _timer.MouseDown += DragMouseDown;
-        _restart = B("Restart recording: discard and record again", Icons.Restart, RestartRecording);
-        _record = B("Start recording", DrawRecordIcon, ToggleRecord);
-        _confirm = B("Stop recording and save MP4", Icons.Check, ConfirmRecording);
-        _audio = B("Toggle system audio", (g, r, c) => Icons.Speaker(g, r, c, _settings.RecordAudio), ToggleAudio);
-        _folder = B("Open output folder", Icons.Folder, OpenFolder);
-        _gallery = B("Gallery", Icons.Gallery, OpenGallery);
-        _cog = B("Settings", Icons.Cog, OpenSettings);
-        _toTray = B("Minimize to tray", Icons.ToTray, () => ToggleVisible());
-        _pin = B("Keep bar on top", (g, r, c) => Icons.Pin(g, r, c, _settings.BarOnTop), TogglePin);
-        _close = B("Exit ReplayBar", Icons.Close, ExitApp);
+        _restart = B(L.T("Restart recording: discard and record again"), Icons.Restart, RestartRecording);
+        _record = B(L.T("Start recording"), DrawRecordIcon, ToggleRecord);
+        _confirm = B(L.T("Stop recording and save MP4"), Icons.Check, ConfirmRecording);
+        _audio = B(L.T("Toggle system audio"), (g, r, c) => Icons.Speaker(g, r, c, _settings.RecordAudio), ToggleAudio);
+        _folder = B(L.T("Open output folder"), Icons.Folder, OpenFolder);
+        _gallery = B(L.T("Gallery"), Icons.Gallery, OpenGallery);
+        _cog = B(L.T("Settings"), Icons.Cog, OpenSettings);
+        _toTray = B(L.T("Minimize to tray"), Icons.ToTray, () => ToggleVisible());
+        _pin = B(L.T("Keep bar on top"), (g, r, c) => Icons.Pin(g, r, c, _settings.BarOnTop), TogglePin);
+        _close = B(L.T("Exit MYREC"), Icons.Close, ExitApp);
         _close.DangerHover = true;
         _items = new Dictionary<string, Control>
         {
@@ -154,6 +199,7 @@ public sealed class BarForm : Form
         ResumeLayout();
         _builtLayout = layout;
         _builtVertical = vertical;
+        _tutorial?.Refresh();
 
         if (oldCenter is Point c0)
         {
@@ -198,15 +244,21 @@ public sealed class BarForm : Form
         RegisterHotkeys(showErrors: true);
         RefreshUi();
         _ = StartEngine();
+        if (!_settings.TutorialDone && !SelfTest.Active)
+        {
+            var t = new System.Windows.Forms.Timer { Interval = 900 };
+            t.Tick += (_, _) => { t.Stop(); t.Dispose(); StartTutorial(); };
+            t.Start();
+        }
     }
 
     async Task StartEngine()
     {
-        Flash("Starting", Theme.Muted, 30);
+        Flash(L.T("Starting"), Theme.Muted, 30);
         await Task.Run(Ffmpeg.DetectEncoder);
         await _engine.EnsurePipelineAsync();
         _flashUntil = DateTime.MinValue;
-        if (_engine.LastError != null) Toast("Capture could not start", "Right-click the bar, then Open log", true);
+        if (_engine.LastError != null) Toast(L.T("Capture could not start"), L.T("Right-click the bar, then Open log"), true);
         RefreshUi();
     }
 
@@ -232,7 +284,7 @@ public sealed class BarForm : Form
         if (failed.Count > 0)
         {
             Log.Write("Hotkeys in use by another app: " + string.Join(", ", failed));
-            if (showErrors) Toast("Hotkey already in use", string.Join(", ", failed) + " is taken by another app. Pick another in Settings.", true, 5000);
+            if (showErrors) Toast(L.T("Hotkey already in use"), L.F("{0} is taken by another app. Pick another in Settings.", string.Join(", ", failed)), true, 5000);
         }
     }
 
@@ -241,21 +293,21 @@ public sealed class BarForm : Form
     async void SaveReplay()
     {
         if (_saving) return;
-        if (_settings.EffectiveBufferSeconds <= 0) { Toast("Replay buffer is off", "Turn it on in Settings", true); return; }
+        if (_settings.EffectiveBufferSeconds <= 0) { Toast(L.T("Replay buffer is off"), L.T("Turn it on in Settings"), true); return; }
         _saving = true; RefreshUi();
-        Flash("Saving", Theme.Warning, 30);
+        Flash(L.T("Saving"), Theme.Warning, 30);
         try
         {
             var path = await _engine.SaveReplayAsync(_settings.RecordAudio);
-            Flash("Saved", Theme.Success, 2);
-            Toast("Replay saved", Path.GetFileName(path));
+            Flash(L.T("Saved"), Theme.Success, 2);
+            Toast(L.T("Replay saved"), Path.GetFileName(path));
             _galleryForm?.Reload();
         }
         catch (Exception ex)
         {
             Log.Write("Replay save error: " + ex);
-            Flash("Failed", Theme.Danger, 3);
-            Toast("Replay not saved", ex.Message, true);
+            Flash(L.T("Failed"), Theme.Danger, 3);
+            Toast(L.T("Replay not saved"), ex.Message, true);
         }
         finally { _saving = false; RefreshUi(); }
     }
@@ -266,7 +318,7 @@ public sealed class BarForm : Form
         try { await _engine.ToggleRecordAsync(); }
         catch (Exception ex) { Log.Write("Record error: " + ex); }
         if (before == RecState.Idle && _engine.GameMode && _engine.GameTarget == null)
-            Toast("Recording started", "Waiting for your game: nothing is captured until it is active");
+            Toast(L.T("Recording started"), L.T("Waiting for your game: nothing is captured until it is active"));
         RefreshUi();
     }
 
@@ -275,7 +327,7 @@ public sealed class BarForm : Form
         if (_engine.State == RecState.Idle) return;
         try { await _engine.RestartRecordingAsync(); }
         catch (Exception ex) { Log.Write("Restart error: " + ex); }
-        Toast("Recording restarted", "");
+        Toast(L.T("Recording restarted"), "");
         RefreshUi();
     }
 
@@ -288,19 +340,19 @@ public sealed class BarForm : Form
     async Task SaveRecordingCore()
     {
         _saving = true; RefreshUi();
-        Flash("Saving", Theme.Warning, 30);
+        Flash(L.T("Saving"), Theme.Warning, 30);
         try
         {
             var path = await _engine.ConfirmRecordingAsync(_settings.RecordAudio);
-            Flash("Saved", Theme.Success, 2);
-            if (path != null) Toast("Recording saved", Path.GetFileName(path));
+            Flash(L.T("Saved"), Theme.Success, 2);
+            if (path != null) Toast(L.T("Recording saved"), Path.GetFileName(path));
             _galleryForm?.Reload();
         }
         catch (Exception ex)
         {
             Log.Write("Recording save error: " + ex);
-            Flash("Failed", Theme.Danger, 3);
-            Toast("Recording not saved", ex.Message, true);
+            Flash(L.T("Failed"), Theme.Danger, 3);
+            Toast(L.T("Recording not saved"), ex.Message, true);
         }
         finally { _saving = false; RefreshUi(); }
     }
@@ -310,7 +362,7 @@ public sealed class BarForm : Form
         _settings.BarOnTop = !_settings.BarOnTop;
         _settings.Save();
         ApplyOnTop();
-        Toast(_settings.BarOnTop ? "Bar stays on top" : "Bar no longer on top", _settings.BarOnTop ? "" : "Other windows can cover it now");
+        Toast(_settings.BarOnTop ? L.T("Bar stays on top") : L.T("Bar no longer on top"), _settings.BarOnTop ? "" : L.T("Other windows can cover it now"));
         RefreshUi();
     }
 
@@ -325,7 +377,7 @@ public sealed class BarForm : Form
     {
         _settings.RecordAudio = !_settings.RecordAudio;
         _settings.Save();
-        Toast(_settings.RecordAudio ? "System audio on" : "System audio off", "");
+        Toast(_settings.RecordAudio ? L.T("System audio on") : L.T("System audio off"), "");
         RefreshUi();
     }
 
@@ -357,6 +409,7 @@ public sealed class BarForm : Form
     {
         if (_settingsForm != null && !_settingsForm.IsDisposed) { _settingsForm.Activate(); return; }
         _settingsForm = new SettingsForm(_settings, _engine);
+        _settingsForm.TutorialRequested += StartTutorial;
         // Free the global hotkeys while Settings is open so the hotkey boxes can capture them.
         UnregisterHotKey(Handle, HK_SAVE);
         UnregisterHotKey(Handle, HK_RECORD);
@@ -380,9 +433,9 @@ public sealed class BarForm : Form
     {
         if (_engine.State != RecState.Idle && n.CaptureDiffers(_settings))
         {
-            int choice = MsDialog.Show(this, "ReplayBar",
-                "Changing resolution, frame rate or capture source ends the current recording. What should happen to it?",
-                new[] { "Cancel", "Discard recording", "Save recording" }, primary: 2, danger: 1);
+            int choice = MsDialog.Show(this, Theme.AppName,
+                L.T("Changing resolution, frame rate or capture source ends the current recording. What should happen to it?"),
+                new[] { L.T("Cancel"), L.T("Discard recording"), L.T("Save recording") }, primary: 2, danger: 1);
             if (choice is -1 or 0) { RegisterHotkeys(showErrors: false); return; }
             if (choice == 2) await SaveRecordingCore();
             else await _engine.DiscardRecordingAsync();
@@ -401,6 +454,10 @@ public sealed class BarForm : Form
         _settings.BarItems = n.BarItems.ToList();
         _settings.BarVertical = n.BarVertical;
         _settings.BarOnTop = n.BarOnTop;
+        bool langChanged = _settings.Language != n.Language;
+        _settings.Language = n.Language;
+        L.Lang = _settings.Lang;
+        if (langChanged) ApplyLanguage();
         ApplyOnTop();
         _settings.Normalize();
         BuildBar();
@@ -421,7 +478,7 @@ public sealed class BarForm : Form
             if (!_trayHintShown)
             {
                 _trayHintShown = true;
-                _tray.ShowBalloonTip(2500, "ReplayBar is still running", "Click the tray icon to bring the bar back. Hotkeys keep working.", ToolTipIcon.None);
+                _tray.ShowBalloonTip(2500, L.T("MYREC is still running"), L.T("Click the tray icon to bring the bar back. Hotkeys keep working."), ToolTipIcon.None);
             }
         }
         else
@@ -436,13 +493,67 @@ public sealed class BarForm : Form
         if (_engine.State != RecState.Idle)
         {
             if (!Visible) Show();
-            int c = MsDialog.Show(this, "ReplayBar", "A recording is in progress and has not been saved. Exit anyway?",
-                new[] { "Cancel", "Exit without saving" }, primary: -1, danger: 1);
+            int c = MsDialog.Show(this, Theme.AppName, L.T("A recording is in progress and has not been saved. Exit anyway?"),
+                new[] { L.T("Cancel"), L.T("Exit without saving") }, primary: -1, danger: 1);
             if (c != 1) return;
         }
         _exiting = true;
         Close();
     }
+
+
+    // ----------------------------------------------------------------- tutorial
+
+    Tutorial _tutorial;
+
+    /// <summary>Screen rectangle around the given bar items (only those on the bar), or null if none is on it.</summary>
+    Rectangle? ItemsRect(params string[] ids)
+    {
+        if (!Visible) return null;
+        Rectangle? u = null;
+        foreach (var id in ids)
+        {
+            if (!_items.TryGetValue(id, out var c) || c.Parent != this) continue;
+            var r = RectangleToScreen(c.Bounds);
+            u = u is Rectangle a ? Rectangle.Union(a, r) : r;
+        }
+        return u is Rectangle x ? Rectangle.Inflate(x, 4, 4) : null;
+    }
+
+    Rectangle? WholeBar() => Visible ? Rectangle.Inflate(Bounds, 6, 6) : null;
+
+    public void StartTutorial()
+    {
+        if (_tutorial?.Running == true) return;
+        if (!Visible) { Show(); ForceTopMost(); }
+        _toast.Hide();
+        bool On(params string[] ids) => ids.Any(id => _settings.BarItems.Contains(id));
+        string hk = _settings.HotkeySave == 0 ? L.T("None") : AppSettings.HotkeyText(_settings.HotkeySave);
+        var steps = new List<TutorialStep>
+        {
+            new(L.T("Welcome to MYREC"), L.T("This short tour shows where everything is. The bar stays on top of your games and keeps the last seconds ready to save as MP4."), WholeBar),
+        };
+        if (On("save")) steps.Add(new(L.T("Save the replay"), L.F("Saves the last seconds of the replay buffer as an MP4. The hotkey is {0}.", hk), () => ItemsRect("save")));
+        if (On("timer")) steps.Add(new(L.T("Timer and status"), L.T("Shows how long you have been recording. The line below tells you what is happening: buffering, recording, paused or waiting for a game."), () => ItemsRect("timer")));
+        if (On("record", "restart", "confirm")) steps.Add(new(L.T("Recording"), L.T("The red button starts recording and pauses it. The arrow throws the take away and starts again. The check mark stops and saves it as MP4."), () => ItemsRect("restart", "record", "confirm")));
+        if (On("audio")) steps.Add(new(L.T("System audio"), L.T("Turns recording of what you hear on or off, for replays and recordings."), () => ItemsRect("audio")));
+        if (On("folder", "gallery")) steps.Add(new(L.T("Your videos"), L.T("The folder opens where your MP4s are saved. The gallery shows them all with thumbnails; click one to play it."), () => ItemsRect("folder", "gallery")));
+        if (On("settings")) steps.Add(new(L.T("Settings"), L.T("Settings: Replay buffer length, resolution, frame rate, capture source (whole display or only your game), hotkeys, language and the bar layout."), () => ItemsRect("settings")));
+        if (On("tray", "pin", "close")) steps.Add(new(L.T("Tray, pin and exit"), L.T("Hide the bar to the tray, keep it on top of all windows or not, or exit MYREC."), () => ItemsRect("tray", "pin", "close")));
+        steps.Add(new(L.T("The tray icon"), L.T("MYREC's icon sits in the taskbar tray (maybe behind the ^ arrow). Click it to show or hide the bar, double-click it for Settings, right-click it for every action."), () => Tutorial.TrayArea()));
+        steps.Add(new(L.T("You're all set"), L.T("Drag the bar by its timer or separators to move it. You can run this tour again from Settings."), WholeBar));
+
+        _tutorial = new Tutorial(steps);
+        _tutorial.Finished += () =>
+        {
+            _tutorial = null;
+            if (!_settings.TutorialDone) { _settings.TutorialDone = true; _settings.Save(); }
+        };
+        _tutorial.Start();
+    }
+
+    /// <summary>Screenshot helper for CI: starts the tour and jumps to a step.</summary>
+    internal Tutorial TutorialForTest() { StartTutorial(); return _tutorial; }
 
     // ----------------------------------------------------------------- UI state
 
@@ -499,13 +610,13 @@ public sealed class BarForm : Form
         _audio.IconColor = _settings.RecordAudio ? Theme.Text : Theme.Muted;
         _pin.Highlight = _settings.BarOnTop;
         _pin.IconColor = _settings.BarOnTop ? Theme.Text : Theme.Muted;
-        _tip.SetToolTip(_pin, _settings.BarOnTop ? "Bar stays on top of all windows (click to unpin)" : "Bar can be covered by other windows (click to keep it on top)");
+        _tip.SetToolTip(_pin, _settings.BarOnTop ? L.T("Bar stays on top of all windows (click to unpin)") : L.T("Bar can be covered by other windows (click to keep it on top)"));
 
         string hk(int k) => k == 0 ? "" : $" ({AppSettings.HotkeyText(k)})";
-        _tip.SetToolTip(_saveReplay, hasBuffer ? $"Save the last {buf} s{hk(_settings.HotkeySave)}" : "Replay buffer is off (turn it on in Settings)");
-        _tip.SetToolTip(_audio, _settings.RecordAudio ? "System audio: on (click to mute)" : "System audio: off (click to record audio)");
-        _tip.SetToolTip(_record, (st == RecState.Recording ? "Pause recording" : st == RecState.Paused ? "Resume recording" : "Start recording") + hk(_settings.HotkeyRecord));
-        _tip.SetToolTip(_confirm, st == RecState.Idle ? "Stop and save (start a recording first)" : "Stop recording and save MP4" + hk(_settings.HotkeyConfirm));
+        _tip.SetToolTip(_saveReplay, hasBuffer ? L.F("Save the last {0} s", buf) + hk(_settings.HotkeySave) : L.T("Replay buffer is off (turn it on in Settings)"));
+        _tip.SetToolTip(_audio, _settings.RecordAudio ? L.T("System audio: on (click to mute)") : L.T("System audio: off (click to record audio)"));
+        _tip.SetToolTip(_record, (st == RecState.Recording ? L.T("Pause recording") : st == RecState.Paused ? L.T("Resume recording") : L.T("Start recording")) + hk(_settings.HotkeyRecord));
+        _tip.SetToolTip(_confirm, st == RecState.Idle ? L.T("Stop and save (start a recording first)") : L.T("Stop recording and save MP4") + hk(_settings.HotkeyConfirm));
 
         var el = _engine.RecordingElapsed;
         string time = el.TotalHours >= 1 ? el.ToString(@"h\:mm\:ss") : el.ToString(@"mm\:ss");
@@ -514,15 +625,15 @@ public sealed class BarForm : Form
         switch (st)
         {
             case RecState.Recording:
-                status = noGame ? "No game" : "Rec"; dot = noGame ? Theme.Warning : (_blink ? Theme.Danger : Theme.Disabled(Theme.Danger)); break;
+                status = noGame ? L.T("No game") : L.T("Rec"); dot = noGame ? Theme.Warning : (_blink ? Theme.Danger : Theme.Disabled(Theme.Danger)); break;
             case RecState.Paused:
-                status = "Paused"; dot = Theme.Warning; break;
+                status = L.T("Paused"); dot = Theme.Warning; break;
             default:
-                if (_engine.LastError != null) { status = "Error"; dot = Theme.Danger; }
-                else if (!hasBuffer) { status = "Buffer off"; dot = Theme.Muted; }
-                else if (noGame) { status = "No game"; dot = Theme.Warning; }
-                else if (_engine.PipelineRunning) { status = $"Buffer {buf}s"; dot = Theme.Success; }
-                else { status = "Starting"; dot = Theme.Warning; }
+                if (_engine.LastError != null) { status = L.T("Error"); dot = Theme.Danger; }
+                else if (!hasBuffer) { status = L.T("Buffer off"); dot = Theme.Muted; }
+                else if (noGame) { status = L.T("No game"); dot = Theme.Warning; }
+                else if (_engine.PipelineRunning) { status = L.F("Buffer {0}s", buf); dot = Theme.Success; }
+                else { status = L.T("Starting"); dot = Theme.Warning; }
                 break;
         }
 
@@ -535,9 +646,9 @@ public sealed class BarForm : Form
 
         var game = _engine.GameTarget;
         _tip.SetToolTip(_timer, _engine.GameMode
-            ? (game != null ? $"Capturing {game.Name}" : "Game-only mode: waiting for a game")
-            : "Capturing the whole display");
-        string trayText = st != RecState.Idle ? $"ReplayBar: recording {time}" : $"ReplayBar: {status}";
+            ? (game != null ? L.F("Capturing {0}", game.Name) : L.T("Game-only mode: waiting for a game"))
+            : L.T("Capturing the whole display"));
+        string trayText = st != RecState.Idle ? L.F("MYREC: recording {0}", time) : $"{Theme.AppName}: {status}";
         _tray.Text = trayText.Length > 63 ? trayText[..63] : trayText;
 
         foreach (Control c in Controls) c.Invalidate();
@@ -568,6 +679,7 @@ public sealed class BarForm : Form
         if (e.Button != MouseButtons.Left) return;
         ReleaseCapture();
         SendMessage(Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
+        _tutorial?.Refresh();
         _settings.BarX = Left; _settings.BarY = Top;
         _settings.Save();
     }

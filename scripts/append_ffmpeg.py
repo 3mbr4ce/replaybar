@@ -1,7 +1,7 @@
-"""Appends a gzip'd ffmpeg.exe to ReplayBar.exe so the exe is fully self-contained.
+"""Appends a gzip'd ffmpeg.exe to MYREC.exe so the exe is fully self-contained.
 
 Layout at the end of the exe: [gzip data][int64 little-endian length][b"RBFFMPG1"]
-Usage: python append_ffmpeg.py ReplayBar.exe ffmpeg.exe
+Usage: python append_ffmpeg.py MYREC.exe ffmpeg.exe
 """
 import gzip
 import shutil

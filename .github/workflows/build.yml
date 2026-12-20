@@ -28,25 +28,25 @@ jobs:
           & .\ffmpeg.exe -hide_banner -version | Select-Object -First 1
 
       - name: Publish single-file exe
-        run: dotnet publish src/ReplayBar/ReplayBar.csproj -c Release -o out
+        run: dotnet publish src/MYREC/MYREC.csproj -c Release -o out
 
       - name: Bundle FFmpeg into the exe
-        run: python scripts/append_ffmpeg.py out/ReplayBar.exe ffmpeg.exe
+        run: python scripts/append_ffmpeg.py out/MYREC.exe ffmpeg.exe
 
       - name: Self-test (capture, replay save, recording)
         shell: pwsh
         run: |
           Remove-Item ffmpeg.exe   # make sure the exe uses its bundled copy
-          $p = Start-Process -FilePath out\ReplayBar.exe -ArgumentList "--selftest", "$pwd\selftest" -Wait -PassThru
+          $p = Start-Process -FilePath out\MYREC.exe -ArgumentList "--selftest", "$pwd\selftest" -Wait -PassThru
           Get-Content selftest\selftest.txt
           Write-Host "---- log ----"
-          Get-Content "$env:LOCALAPPDATA\ReplayBar\replaybar.log" -Tail 80
+          Get-Content "$env:LOCALAPPDATA\MYREC\myrec.log" -Tail 80
           if ($p.ExitCode -ne 0) { throw "self-test failed with exit code $($p.ExitCode)" }
 
       - name: Screenshots of the UI (design check)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath out\ReplayBar.exe -ArgumentList "--screenshots", "$pwd\shots", "$pwd\selftest\720p30" -Wait -PassThru
+          $p = Start-Process -FilePath out\MYREC.exe -ArgumentList "--screenshots", "$pwd\shots", "$pwd\selftest\720p30" -Wait -PassThru
           Write-Host "screenshots exit code: $($p.ExitCode)"
           Get-ChildItem shots
           foreach ($f in Get-ChildItem shots -Filter *.png) {
@@ -57,9 +57,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ReplayBar
+          name: MYREC
           path: |
-            out/ReplayBar.exe
+            out/MYREC.exe
             selftest/**/*.mp4
             selftest/selftest.txt
             shots/*.png
@@ -71,8 +71,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          [xml]$proj = Get-Content src/ReplayBar/ReplayBar.csproj
+          [xml]$proj = Get-Content src/MYREC/MYREC.csproj
           $tag = "v" + ($proj.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) { Write-Host "Release $tag already exists, skipping."; exit 0 }
-          gh release create $tag out/ReplayBar.exe --target "${{ github.sha }}" --title "ReplayBar $tag" --notes-file RELEASE_NOTES.md
+          gh release create $tag out/MYREC.exe --target "${{ github.sha }}" --title "MYREC $tag" --notes-file RELEASE_NOTES.md
