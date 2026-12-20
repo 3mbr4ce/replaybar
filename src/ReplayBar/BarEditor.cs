@@ -64,7 +64,7 @@ public sealed class BarEditor : MsControl
     }
 
     static int TileWidth(string id, bool source, float s) =>
-        (int)Math.Round((source ? 136 : id == "timer" ? 84 : 36) * s);
+        (int)Math.Round((source ? 156 : id == "timer" ? 84 : 36) * s);
 
     /// <summary>Height of the palette for a given width (for the settings layout).</summary>
     public int PaletteHeight(int width)

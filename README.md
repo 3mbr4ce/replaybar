@@ -24,10 +24,16 @@ A small always-on-top bar for Windows 11 that works as a **replay buffer** ("Wie
 | │ small separator | |
 | ⤓ To tray | Hides the bar to the tray icon (click the tray icon to bring it back; hotkeys keep working) |
 | │ small separator | |
+| 📌 Pin | Keep the bar on top of all windows, or let other windows cover it |
+| │ small separator | |
 | ✕ Close | Exits ReplayBar |
 
 Hotkeys can be changed in Settings. Drag the bar by its timer or separators. Right-click the bar or the tray icon for more actions and the log. The look follows the MYSUITE style template.
 Clicking the bar does not take focus away from your game.
+
+## Customizing the bar
+
+Settings → **Bar layout** shows a live copy of the bar. Click a button to take it off the bar or put it back, drag to reorder, and drag big or small separators onto the bar as often as you like. Pick **Default layout** or **Minimal layout** as a starting point, and **Horizontal** or **Vertical**. Everything you remove is still in the tray icon menu.
 
 ## Capture source
 
@@ -50,7 +56,7 @@ The bar is a top-most window and re-asserts that every second. It shows over gam
 - Capture: FFmpeg `ddagrab` (Desktop Duplication API), falling back to `gdigrab`. Encoder: NVENC, AMF or Quick Sync when available, otherwise x264.
 - System audio: WASAPI loopback (NAudio) piped into FFmpeg as raw PCM.
 - FFmpeg writes 1-second MPEG-TS segments to `%LOCALAPPDATA%\ReplayBar\buffer`. Old segments are deleted once they fall out of the buffer window unless a recording needs them. Saving joins the segments into an MP4 without re-encoding, so saving is near instant.
-- Settings are stored in `ReplayBar.settings.json` next to the exe (or in `%LOCALAPPDATA%\ReplayBar` if that folder isn't writable). Log: `%LOCALAPPDATA%\ReplayBar\replaybar.log`.
+- Settings are stored in `%LOCALAPPDATA%\ReplayBar\ReplayBar.settings.json` (a file left next to the exe by older versions is moved there). Log: `%LOCALAPPDATA%\ReplayBar\replaybar.log`.
 
 Disk use for the buffer is roughly bitrate × buffer length (e.g. 1440p60 at 32 Mbit/s × 300 s ≈ 1.2 GB).
 
