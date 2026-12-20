@@ -508,7 +508,7 @@ public sealed class MsDialog : Form
         MaximizeBox = MinimizeBox = false;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.CenterScreen;
-        TopMost = true;
+        TopMost = false;
         BackColor = Theme.Bg;
         AutoScaleMode = AutoScaleMode.None;
 

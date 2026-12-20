@@ -111,7 +111,6 @@ public sealed class SettingsForm : Form
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        TopMost = true;
         AutoScaleMode = AutoScaleMode.None;
         BackColor = Theme.Bg;
         ForeColor = Theme.Text;
@@ -141,9 +140,10 @@ public sealed class SettingsForm : Form
     void Build()
     {
         int colW = P(420), gap = P(12), margin = P(16);
+        _colW = colW; _gap = gap; _margin = margin;
         _top = new MsTopBar("Settings");
-        Controls.Add(_top);
-        int top = P(52) + margin;
+        _content = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Bg };
+        int top = margin;
         int leftX = margin, rightX = margin + colW + gap;
 
         // ================= left column =================
@@ -159,7 +159,7 @@ public sealed class SettingsForm : Form
         _bufferLen.Enabled = _bufferOn.Checked;
         _bufferCard.Controls.AddRange(new Control[] { _bufferOn, _bufferLen });
         UpdateBufferValue();
-        Controls.Add(_bufferCard);
+        _content.Controls.Add(_bufferCard);
         y += _bufferCard.Height + gap;
 
         // ---- Video
@@ -172,7 +172,7 @@ public sealed class SettingsForm : Form
         _fps = new MsDropdown { Bounds = new Rectangle(P(14) + half + P(10), P(62), half, P(36)) };
         _fps.SetItems(AppSettings.FpsOptions.Select(f => ($"{f} fps", (object)f)), _current.Fps);
         video.Controls.AddRange(new Control[] { lr, lf, _res, _fps });
-        Controls.Add(video);
+        _content.Controls.Add(video);
         y += video.Height + gap;
 
         // ---- Hotkeys
@@ -195,7 +195,7 @@ public sealed class SettingsForm : Form
         var hkHint = Lbl("Click a box, then press the keys. Backspace clears it.");
         hkHint.Bounds = new Rectangle(P(14), hy - P(4), colW - P(28), P(20));
         hk.Controls.Add(hkHint);
-        Controls.Add(hk);
+        _content.Controls.Add(hk);
         y += hk.Height + gap;
 
         // ---- Output
@@ -211,7 +211,7 @@ public sealed class SettingsForm : Form
             if (d.ShowDialog(this) == DialogResult.OK) _folder.Box.Text = d.SelectedPath;
         };
         output.Controls.AddRange(new Control[] { _folder, browse });
-        Controls.Add(output);
+        _content.Controls.Add(output);
         int leftBottom = y + output.Height;
 
         // ================= right column =================
@@ -239,7 +239,7 @@ public sealed class SettingsForm : Form
         (_current.Capture switch { CaptureMode.GameAuto => _modeAuto, CaptureMode.GameManual => _modeManual, _ => _modeDisplay }).IsSelected = true;
         foreach (var o in new[] { _modeDisplay, _modeAuto, _modeManual }) o.Selected += UpdateMode;
         UpdateMode();
-        Controls.Add(_captureCard);
+        _content.Controls.Add(_captureCard);
         y += _captureCard.Height + gap;
 
         // ---- Live preview
@@ -265,26 +265,174 @@ public sealed class SettingsForm : Form
         _previewStatus = Lbl(""); _previewStatus.TextAlign = ContentAlignment.TopLeft;
         _previewStatus.Bounds = new Rectangle(P(14), P(40) + ph + P(8), pw, prev.Height - (P(40) + ph + P(8)) - P(10));
         prev.Controls.AddRange(new Control[] { _preview, _previewStatus });
-        Controls.Add(prev);
+        _content.Controls.Add(prev);
 
-        // ---- Buttons + footer
-        int by = leftBottom + P(16);
+        _columnsBottom = leftBottom;
+
+        // ---- Bar layout editor
+        _barCard = new MsCard("Bar layout");
+        _barHint = Lbl("Click a button to take it off the bar or put it back. Drag to reorder, and drag big or small separators " +
+                       "onto the bar as often as you like. Everything you remove stays in the tray icon menu " +
+                       "(right-click the ReplayBar icon in the taskbar tray).");
+        _barHint.TextAlign = ContentAlignment.TopLeft;
+        _orientH = new MsChip { Cursor = Cursors.Hand }; _orientH.Set("Horizontal", Color.Transparent);
+        _orientV = new MsChip { Cursor = Cursors.Hand }; _orientV.Set("Vertical", Color.Transparent);
+        _presetDefault = new MsButton("Default layout");
+        _presetMinimal = new MsButton("Minimal layout");
+        _editor = new BarEditor(_current.BarItems, _current.BarVertical);
+        _orientH.Click += (_, _) => SetVertical(false);
+        _orientV.Click += (_, _) => SetVertical(true);
+        _presetDefault.Click += (_, _) => _editor.SetItems(BarGeometry.Default);
+        _presetMinimal.Click += (_, _) => _editor.SetItems(BarGeometry.Minimal);
+        _editor.Changed += () => { if (!_layingOut) Relayout(); };
+        _barCard.Controls.AddRange(new Control[] { _barHint, _orientH, _orientV, _presetDefault, _presetMinimal, _editor });
+        _content.Controls.Add(_barCard);
+
+        // ---- Bottom: note + Cancel/Save, then the footer tag
+        var bottom = new Panel { Dock = DockStyle.Bottom, Height = P(60), BackColor = Theme.Bg };
         var save = new MsButton("Save", MsButtonKind.Primary);
         var cancel = new MsButton("Cancel");
         var ss = save.Preferred(S); var cs = cancel.Preferred(S);
-        int totalW = margin * 2 + colW * 2 + gap;
-        save.Bounds = new Rectangle(totalW - margin - ss.Width, by, ss.Width, ss.Height);
-        cancel.Bounds = new Rectangle(save.Left - P(8) - cs.Width, by, cs.Width, cs.Height);
+        save.Size = ss; cancel.Size = cs;
         var note = Lbl("The preview shows the current settings. Press Save to apply changes.");
         note.BackColor = Theme.Bg;
-        note.Bounds = new Rectangle(margin, by, cancel.Left - margin - P(8), ss.Height);
-        Controls.AddRange(new Control[] { note, cancel, save });
+        bottom.Controls.AddRange(new Control[] { note, cancel, save });
+        bottom.Layout += (_, _) =>
+        {
+            save.Location = new Point(bottom.Width - _margin - ss.Width, P(12));
+            cancel.Location = new Point(save.Left - P(8) - cs.Width, P(12));
+            note.Bounds = new Rectangle(_margin, P(12), Math.Max(0, cancel.Left - _margin - P(8)), ss.Height);
+        };
         save.Click += (_, _) => Commit();
         cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
 
-        var footer = new MsFooter();
-        Controls.Add(footer);
-        ClientSize = new Size(totalW, by + ss.Height + P(10) + P(34));
+        Controls.Add(_content);
+        Controls.Add(bottom);
+        Controls.Add(new MsFooter());
+        Controls.Add(_top);
+        Relayout();
+    }
+
+    Panel _content;
+    MsCard _barCard;
+    Label _barHint;
+    MsChip _orientH, _orientV;
+    MsButton _presetDefault, _presetMinimal;
+    BarEditor _editor;
+    int _colW, _gap, _margin, _columnsBottom;
+    bool _layingOut;
+
+    /// <summary>For CI screenshots: switch layout without clicking.</summary>
+    public void TestSetLayout(bool vertical, IEnumerable<string> items) { _editor.SetItems(items); SetVertical(vertical); Relayout(); }
+
+    /// <summary>For CI screenshots: the whole window content, including parts that would need scrolling.</summary>
+    public Bitmap RenderAll()
+    {
+        var scroll = _content.AutoScrollPosition;
+        int w = _content.Controls.Cast<Control>().Max(c => c.Right - scroll.X) + _margin;
+        int h = _content.Controls.Cast<Control>().Max(c => c.Bottom - scroll.Y) + _margin;
+        int topH = _top.Height, footH = P(60) + P(34);
+        var bmp = new Bitmap(w, topH + h + footH);
+        using (var g = Graphics.FromImage(bmp)) g.Clear(Theme.Bg);
+        _top.DrawToBitmap(bmp, new Rectangle(0, 0, Math.Min(w, _top.Width), topH));
+        foreach (Control c in _content.Controls)
+            c.DrawToBitmap(bmp, new Rectangle(c.Left - scroll.X, topH + c.Top - scroll.Y, c.Width, c.Height));
+        return bmp;
+    }
+
+    void SetVertical(bool v)
+    {
+        if (_editor.Vertical == v) return;
+        _editor.Vertical = v;
+        Relayout();
+    }
+
+    /// <summary>Horizontal: bar editor under the settings, full width. Vertical: its own column on the right.</summary>
+    void Relayout()
+    {
+        _layingOut = true;
+        try
+        {
+            bool v = _editor.Vertical;
+            _orientH.Tag = v ? null : "active"; _orientV.Tag = v ? "active" : null;
+            _orientH.Invalidate(); _orientV.Invalidate();
+
+            int pad = P(14), cardW, cardH, x, y;
+            var barSize = _editor.BarSize;
+            if (v)
+            {
+                cardW = Math.Max(P(320), barSize.Width + P(200));
+                x = _margin + 2 * (_colW + _gap);
+                y = _margin;
+            }
+            else
+            {
+                cardW = 2 * _colW + _gap;
+                x = _margin;
+                y = _columnsBottom + _gap;
+            }
+            int inner = cardW - 2 * pad;
+            int cy = P(40);
+            int hintH = MeasureHeight(_barHint, inner);
+            _barHint.Bounds = new Rectangle(pad, cy, inner, hintH);
+            cy += hintH + P(10);
+
+            int chipW1 = _orientH.PreferredWidth(S), chipW2 = _orientV.PreferredWidth(S);
+            var pd = _presetDefault.Preferred(S); var pm = _presetMinimal.Preferred(S);
+            _orientH.Bounds = new Rectangle(pad, cy + P(3), chipW1, P(30));
+            _orientV.Bounds = new Rectangle(pad + chipW1 + P(6), cy + P(3), chipW2, P(30));
+            if (v)
+            {
+                cy += P(42);
+                _presetDefault.Bounds = new Rectangle(pad, cy, pd.Width, pd.Height);
+                _presetMinimal.Bounds = new Rectangle(pad + pd.Width + P(8), cy, pm.Width, pm.Height);
+            }
+            else
+            {
+                _presetMinimal.Bounds = new Rectangle(cardW - pad - pm.Width, cy, pm.Width, pm.Height);
+                _presetDefault.Bounds = new Rectangle(_presetMinimal.Left - P(8) - pd.Width, cy, pd.Width, pd.Height);
+            }
+            cy += P(36) + P(16);
+
+            int palH = _editor.PaletteHeight(inner);
+            int editorH;
+            if (v)
+            {
+                // fill the column; at least tall enough for the bar
+                int minH = barSize.Height + P(24) + palH + P(12);
+                editorH = Math.Max(minH, _columnsBottom - _margin - cy - pad);
+            }
+            else editorH = barSize.Height + P(40) + palH + P(12);
+            _editor.Bounds = new Rectangle(pad, cy, inner, editorH);
+            cardH = cy + editorH + pad;
+            var scroll = _content.AutoScrollPosition; // child coordinates shift while the panel is scrolled
+            _barCard.Bounds = new Rectangle(x + scroll.X, y + scroll.Y, cardW, cardH);
+            _barCard.Invalidate();
+            _editor.Invalidate();
+
+            // window size: content plus margins, capped to the screen (the content scrolls if needed)
+            int contentW = x + cardW + _margin;
+            int contentH = Math.Max(_columnsBottom, y + cardH) + _margin;
+            int chrome = P(52) + P(60) + P(34);
+            var wa = Screen.FromPoint(Cursor.Position).WorkingArea;
+            int ncH = Height - ClientSize.Height, ncW = Width - ClientSize.Width;
+            int w = Math.Min(contentW, wa.Width - ncW);
+            int h = Math.Min(contentH + chrome, wa.Height - ncH);
+            _content.AutoScrollMinSize = new Size(contentW, contentH);
+            if (ClientSize != new Size(w, h))
+            {
+                ClientSize = new Size(w, h);
+                if (IsHandleCreated)
+                    Location = new Point(Math.Clamp(Left, wa.Left, Math.Max(wa.Left, wa.Right - Width)), Math.Clamp(Top, wa.Top, Math.Max(wa.Top, wa.Bottom - Height)));
+            }
+        }
+        finally { _layingOut = false; }
+    }
+
+    int MeasureHeight(Label l, int width)
+    {
+        using var g = CreateGraphics();
+        return (int)Math.Ceiling(g.MeasureString(l.Text, l.Font, width).Height) + P(2);
     }
 
     void UpdateBufferValue()
@@ -338,6 +486,8 @@ public sealed class SettingsForm : Form
             return;
         }
         r.OutputFolder = _folder.Box.Text.Trim();
+        r.BarItems = _editor.Items;
+        r.BarVertical = _editor.Vertical;
         r.Normalize();
         Result = r;
         DialogResult = DialogResult.OK;
@@ -349,6 +499,7 @@ public sealed class SettingsForm : Form
         base.OnHandleCreated(e);
         Theme.DarkTitleBar(Handle);
         NativeMethods.ExcludeFromCapture(Handle);
+        Theme.DarkScrollbars(_content);
     }
 
     void UpdateChip()

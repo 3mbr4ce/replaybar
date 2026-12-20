@@ -126,8 +126,24 @@ static class SelfTest
 
         var settings = new SettingsForm(s, engine);
         settings.Show(); Pump(1500);
-        Snap(settings, "settings");
+        Snap(settings, "settings_window");
+        using (var all = settings.RenderAll()) all.Save(Path.Combine(outDir, "settings.png"));
+        settings.TestSetLayout(true, BarGeometry.Minimal);
+        Pump(800);
+        using (var all = settings.RenderAll()) all.Save(Path.Combine(outDir, "settings_vertical.png"));
         settings.Close();
+
+        // the real bar with other layouts
+        var sv = s.Clone(); sv.BarVertical = true;
+        var barV = new BarForm(sv, engine);
+        barV.Show(); Pump(600);
+        Snap(barV, "bar_vertical");
+        barV.Hide(); barV.Dispose();
+        var sm = s.Clone(); sm.BarItems = BarGeometry.Minimal.ToList();
+        var barM = new BarForm(sm, engine);
+        barM.Show(); Pump(600);
+        Snap(barM, "bar_minimal");
+        barM.Hide(); barM.Dispose();
 
         var gallery = new GalleryForm(s);
         gallery.Show(); Pump(8000);

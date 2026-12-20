@@ -23,13 +23,21 @@ public sealed class AppSettings
     public bool RecordAudio { get; set; } = true;
     public int Display { get; set; } = 0;
     public string OutputFolder { get; set; } = "";
+    /// <summary>Bar items left to right (or top to bottom). Ids: see BarGeometry.</summary>
+    public List<string> BarItems { get; set; } = BarGeometry.Default.ToList();
+    public bool BarVertical { get; set; }
     public int BarX { get; set; } = int.MinValue;
     public int BarY { get; set; } = int.MinValue;
 
     public static readonly int[] Heights = { 720, 1080, 1440 };
     public static readonly int[] FpsOptions = { 30, 60 };
 
-    public AppSettings Clone() => (AppSettings)MemberwiseClone();
+    public AppSettings Clone()
+    {
+        var c = (AppSettings)MemberwiseClone();
+        c.BarItems = (BarItems ?? new List<string>()).ToList();
+        return c;
+    }
 
     public bool CaptureDiffers(AppSettings o) =>
         Height != o.Height || Fps != o.Fps || Display != o.Display || Capture != o.Capture ||
@@ -66,6 +74,7 @@ public sealed class AppSettings
         if (Display < 0) Display = 0;
         GameExe = (GameExe ?? "").Trim();
         if (!Enum.IsDefined(Capture)) Capture = CaptureMode.Display;
+        BarItems = BarGeometry.Clean(BarItems);
         if (string.IsNullOrWhiteSpace(OutputFolder))
             OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "ReplayBar");
     }
@@ -120,20 +129,18 @@ public static class AppPaths
         DataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReplayBar");
         Directory.CreateDirectory(DataDir);
 
-        // Portable: keep settings next to the exe when that folder is writable.
-        string exeDir = AppContext.BaseDirectory;
-        string portable = Path.Combine(exeDir, "ReplayBar.settings.json");
+        // Settings live in %LOCALAPPDATA%\ReplayBar. Older versions kept them next to the exe: move that file over once.
+        SettingsFile = Path.Combine(DataDir, "ReplayBar.settings.json");
+        string old = Path.Combine(AppContext.BaseDirectory, "ReplayBar.settings.json");
         try
         {
-            string probe = Path.Combine(exeDir, ".rb_write_test");
-            File.WriteAllText(probe, "x");
-            File.Delete(probe);
-            SettingsFile = portable;
+            if (File.Exists(old))
+            {
+                if (!File.Exists(SettingsFile)) File.Copy(old, SettingsFile);
+                File.Delete(old);
+            }
         }
-        catch
-        {
-            SettingsFile = Path.Combine(DataDir, "ReplayBar.settings.json");
-        }
+        catch { }
     }
 }
 

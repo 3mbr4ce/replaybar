@@ -12,7 +12,7 @@ public sealed class BarForm : Form
     readonly NotifyIcon _tray;
     readonly ContextMenuStrip _menu;
     readonly ToastForm _toast = new();
-    ToolStripMenuItem _miShow, _miRecord;
+    ToolStripMenuItem _miShow, _miRecord, _miConfirm, _miRestart, _miAudio;
 
     BarButton _saveReplay, _restart, _record, _confirm, _audio, _folder, _gallery, _cog, _toTray, _close;
     TimerDisplay _timer;
@@ -42,6 +42,7 @@ public sealed class BarForm : Form
         Icon = AppIcon.Get();
 
         BuildBar();
+        MouseDown += DragMouseDown;
 
         _menu = DarkMenuRenderer.Menu();
         _miShow = new ToolStripMenuItem("Hide to tray", null, (_, _) => ToggleVisible());
@@ -50,6 +51,12 @@ public sealed class BarForm : Form
         _menu.Items.Add("Save replay", null, (_, _) => SaveReplay());
         _miRecord = new ToolStripMenuItem("Start recording", null, (_, _) => ToggleRecord());
         _menu.Items.Add(_miRecord);
+        _miConfirm = new ToolStripMenuItem("Stop and save recording", null, (_, _) => ConfirmRecording());
+        _menu.Items.Add(_miConfirm);
+        _miRestart = new ToolStripMenuItem("Restart recording", null, (_, _) => RestartRecording());
+        _menu.Items.Add(_miRestart);
+        _miAudio = new ToolStripMenuItem("System audio", null, (_, _) => ToggleAudio());
+        _menu.Items.Add(_miAudio);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Gallery", null, (_, _) => OpenGallery());
         _menu.Items.Add("Open output folder", null, (_, _) => OpenFolder());
@@ -61,6 +68,8 @@ public sealed class BarForm : Form
         {
             _miShow.Text = Visible ? "Hide to tray" : "Show bar";
             _miRecord.Text = _engine.State switch { RecState.Recording => "Pause recording", RecState.Paused => "Resume recording", _ => "Start recording" };
+            _miConfirm.Enabled = _miRestart.Enabled = _engine.State != RecState.Idle;
+            _miAudio.Text = _settings.RecordAudio ? "System audio: on (turn off)" : "System audio: off (turn on)";
         };
         ContextMenuStrip = _menu;
 
@@ -74,13 +83,12 @@ public sealed class BarForm : Form
 
     // ----------------------------------------------------------------- layout
 
-    void BuildBar()
-    {
-        float s = DeviceDpi / 96f;
-        int H = (int)(52 * s), btn = (int)(36 * s), pad = (int)(8 * s);
-        int bigSep = (int)(16 * s), smallSep = (int)(9 * s), timerW = (int)(84 * s);
+    Dictionary<string, Control> _items;
+    List<string> _builtLayout;
+    bool _builtVertical;
 
-        var items = new List<(Control c, int w)>();
+    void CreateItems()
+    {
         BarButton B(string tip, Action<Graphics, RectangleF, Color> icon, Action click)
         {
             var b = new BarButton { DrawIcon = icon };
@@ -91,6 +99,7 @@ public sealed class BarForm : Form
 
         _saveReplay = B("Save replay", Icons.SaveReplay, SaveReplay);
         _timer = new TimerDisplay();
+        _timer.MouseDown += DragMouseDown;
         _restart = B("Restart recording: discard and record again", Icons.Restart, RestartRecording);
         _record = B("Start recording", DrawRecordIcon, ToggleRecord);
         _confirm = B("Stop recording and save MP4", Icons.Check, ConfirmRecording);
@@ -101,43 +110,54 @@ public sealed class BarForm : Form
         _toTray = B("Minimize to tray", Icons.ToTray, () => ToggleVisible());
         _close = B("Exit ReplayBar", Icons.Close, ExitApp);
         _close.DangerHover = true;
-
-        items.Add((_saveReplay, btn));
-        items.Add((new BarSeparator { Big = true }, bigSep));
-        items.Add((_timer, timerW));
-        items.Add((_restart, btn));
-        items.Add((_record, btn));
-        items.Add((new BarSeparator(), smallSep));
-        items.Add((_confirm, btn));
-        items.Add((new BarSeparator(), smallSep));
-        items.Add((_audio, btn));
-        items.Add((new BarSeparator { Big = true }, bigSep));
-        items.Add((_folder, btn));
-        items.Add((new BarSeparator(), smallSep));
-        items.Add((_gallery, btn));
-        items.Add((new BarSeparator(), smallSep));
-        items.Add((_cog, btn));
-        items.Add((new BarSeparator(), smallSep));
-        items.Add((_toTray, btn));
-        items.Add((new BarSeparator(), smallSep));
-        items.Add((_close, btn));
-
-        int x = pad;
-        foreach (var (c, w) in items)
+        _items = new Dictionary<string, Control>
         {
-            bool isBtn = c is BarButton;
-            int ch = isBtn ? btn : H - 2 * pad;
-            c.Bounds = new Rectangle(x, (H - ch) / 2, w, ch);
-            Controls.Add(c);
-            x += w + (isBtn ? (int)(2 * s) : 0);
-            if (c is not BarButton) c.MouseDown += DragMouseDown;
+            ["save"] = _saveReplay, ["timer"] = _timer, ["restart"] = _restart, ["record"] = _record,
+            ["confirm"] = _confirm, ["audio"] = _audio, ["folder"] = _folder, ["gallery"] = _gallery,
+            ["settings"] = _cog, ["tray"] = _toTray, ["close"] = _close,
+        };
+    }
+
+    /// <summary>(Re)builds the bar from the layout in settings. Keeps the bar's center where it was.</summary>
+    void BuildBar()
+    {
+        if (_items == null) CreateItems();
+        var layout = _settings.BarItems.ToList();
+        bool vertical = _settings.BarVertical;
+        if (_builtLayout != null && _builtVertical == vertical && _builtLayout.SequenceEqual(layout)) return;
+
+        var oldCenter = IsHandleCreated ? new Point(Left + Width / 2, Top + Height / 2) : (Point?)null;
+        SuspendLayout();
+        foreach (Control c in Controls.Cast<Control>().ToList())
+        {
+            Controls.Remove(c);
+            if (c is BarSeparator) c.Dispose();
         }
-        int W = x + pad - (int)(2 * s);
-        ClientSize = new Size(W, H);
+        float s = DeviceDpi / 96f;
+        var (rects, size) = BarGeometry.Layout(layout, vertical, s);
+        for (int i = 0; i < layout.Count; i++)
+        {
+            Control c = BarGeometry.IsSep(layout[i]) ? new BarSeparator { Big = layout[i] == BarGeometry.Big } : _items[layout[i]];
+            if (c is BarSeparator) c.MouseDown += DragMouseDown;
+            c.Bounds = rects[i];
+            Controls.Add(c);
+        }
+        MinimumSize = MaximumSize = Size.Empty;
+        ClientSize = size;
         MinimumSize = MaximumSize = Size;
-        using (var path = Theme.Round(new RectangleF(0, 0, W, H), 8 * s))
+        using (var path = Theme.Round(new RectangleF(0, 0, size.Width, size.Height), 8 * s))
             Region = new Region(path);
-        MouseDown += DragMouseDown;
+        ResumeLayout();
+        _builtLayout = layout;
+        _builtVertical = vertical;
+
+        if (oldCenter is Point c0)
+        {
+            var wa = Screen.FromPoint(c0).WorkingArea;
+            Location = new Point(Math.Clamp(c0.X - Width / 2, wa.Left, wa.Right - Width), Math.Clamp(c0.Y - Height / 2, wa.Top, wa.Bottom - Height));
+            _settings.BarX = Left; _settings.BarY = Top;
+        }
+        Invalidate();
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)
@@ -358,7 +378,10 @@ public sealed class BarForm : Form
         _settings.HotkeySave = n.HotkeySave;
         _settings.HotkeyRecord = n.HotkeyRecord;
         _settings.HotkeyConfirm = n.HotkeyConfirm;
+        _settings.BarItems = n.BarItems.ToList();
+        _settings.BarVertical = n.BarVertical;
         _settings.Normalize();
+        BuildBar();
         _settings.Save();
         RegisterHotkeys(showErrors: true);
         RefreshUi();

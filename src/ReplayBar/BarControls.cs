@@ -36,24 +36,13 @@ public class BarButton : MsControl
     }
 }
 
-/// <summary>Vertical separator. Big = tall, brighter 2px bar; small = short 1px line.</summary>
+/// <summary>Separator. Big = tall, brighter 2px bar; small = short 1px line. Turns horizontal on a vertical bar.</summary>
 public class BarSeparator : MsControl
 {
     public bool Big;
 
-    protected override void PaintControl(Graphics g)
-    {
-        if (Big)
-        {
-            float w = 2 * S, h = Height * 0.72f;
-            Theme.FillRound(g, Theme.BorderHi, new RectangleF((Width - w) / 2, (Height - h) / 2, w, h), w / 2);
-        }
-        else
-        {
-            using var pen = new Pen(Theme.Border, Math.Max(1f, S));
-            g.DrawLine(pen, Width / 2f, Height * 0.3f, Width / 2f, Height * 0.7f);
-        }
-    }
+    protected override void PaintControl(Graphics g) =>
+        BarGeometry.PaintSeparator(g, new RectangleF(0, 0, Width, Height), Big, S);
 }
 
 /// <summary>The "timeline timer": time on top, status dot + label below.</summary>
@@ -69,22 +58,8 @@ public class TimerDisplay : MsControl
         Invalidate();
     }
 
-    protected override void PaintControl(Graphics g)
-    {
-        using var f1 = Theme.Font(17 * S, FontStyle.Bold);
-        using var f2 = Theme.Font(11 * S, FontStyle.Bold);
-        using var b1 = new SolidBrush(_timeColor);
-        using var b2 = new SolidBrush(Theme.Muted);
-        var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(_time, f1, b1, new RectangleF(0, 0, Width, Height * 0.6f), center);
-
-        float d = 6 * S;
-        var sz = g.MeasureString(_status, f2);
-        float total = d + 5 * S + sz.Width;
-        float x = (Width - total) / 2, y = Height * 0.58f;
-        using (var db = new SolidBrush(_dot)) g.FillEllipse(db, x, y + (sz.Height - d) / 2, d, d);
-        g.DrawString(_status, f2, b2, x + d + 5 * S, y);
-    }
+    protected override void PaintControl(Graphics g) =>
+        BarGeometry.PaintTimer(g, new RectangleF(0, 0, Width, Height), _time, _timeColor, _status, _dot, S);
 }
 
 /// <summary>MYSUITE toast shown under the bar: border bg, 4px left bar (accent, or danger for errors).</summary>
@@ -121,10 +96,21 @@ public sealed class ToastForm : Form
             w = Math.Min(w, (int)(520 * s));
             int h = (int)((string.IsNullOrEmpty(text) ? 38 : 56) * s);
             var wa = Screen.FromControl(anchor).WorkingArea;
-            int x = anchor.Left + (anchor.Width - w) / 2;
-            int y = anchor.Bottom + (int)(8 * s);
-            if (y + h > wa.Bottom) y = anchor.Top - h - (int)(8 * s);
-            x = Math.Clamp(x, wa.Left, wa.Right - w);
+            int x, y;
+            if (anchor.Height > anchor.Width)
+            {
+                // vertical bar: show beside it
+                x = anchor.Right + (int)(8 * s);
+                if (x + w > wa.Right) x = anchor.Left - w - (int)(8 * s);
+                y = Math.Clamp(anchor.Top, wa.Top, wa.Bottom - h);
+            }
+            else
+            {
+                x = anchor.Left + (anchor.Width - w) / 2;
+                y = anchor.Bottom + (int)(8 * s);
+                if (y + h > wa.Bottom) y = anchor.Top - h - (int)(8 * s);
+                x = Math.Clamp(x, wa.Left, wa.Right - w);
+            }
             Bounds = new Rectangle(x, y, w, h);
         }
         using (var path = Theme.Round(new RectangleF(0, 0, Width, Height), 8 * s)) Region = new Region(path);
