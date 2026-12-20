@@ -181,18 +181,47 @@ static class SelfTest
 
         void SnapTutorial(BarForm b, string name, Action<int> pump)
         {
-            var t = b.TutorialForTest();
+            Tutorial t = null;
+            try { t = b.TutorialForTest(); } catch (Exception ex) { Log.Write("tutorial shot failed: " + ex); return; }
             pump(700);
             foreach (int i in new[] { 0, 2, t.Count - 2 })
             {
+                try
+                {
                 t.GoTo(i); pump(600);
                 var area = t.CardBounds;
                 if (t.TargetRect is Rectangle tr) area = Rectangle.Union(area, tr);
                 area.Inflate(40, 40);
                 area.Intersect(SystemInformation.VirtualScreen);
                 using var shot = new Bitmap(area.Width, area.Height);
-                using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(area.Location, Point.Empty, area.Size, CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
+                using (var g = Graphics.FromImage(shot))
+                {
+                    g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+                    // The dark layer is a layered window, which a plain screen copy leaves out: paint it the same way.
+                    using var dim = new Region(new Rectangle(Point.Empty, area.Size));
+                    var card = t.CardBounds; card.Offset(-area.X, -area.Y);
+                    dim.Exclude(card);
+                    if (t.TargetRect is Rectangle h0)
+                    {
+                        var h = h0; h.Offset(-area.X, -area.Y);
+                        using var hp = Theme.Round(h, 10);
+                        dim.Exclude(hp);
+                        using var db = new SolidBrush(Color.FromArgb(158, 0, 0, 0));
+                        g.FillRegion(db, dim);
+                        Theme.Hq(g);
+                        using var pen = new Pen(Color.FromArgb(158, 0x8B, 0x95, 0xFF), 3f);
+                        using var rp = Theme.Round(RectangleF.Inflate(h, 3, 3), 12);
+                        g.DrawPath(pen, rp);
+                    }
+                    else
+                    {
+                        using var db = new SolidBrush(Color.FromArgb(158, 0, 0, 0));
+                        g.FillRegion(db, dim);
+                    }
+                }
                 shot.Save(Path.Combine(outDir, $"{name}_{i + 1}.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+                catch (Exception ex) { Log.Write("tutorial shot failed: " + ex); }
             }
             t.Stop(); pump(300);
         }
