@@ -177,11 +177,11 @@ public sealed class SettingsForm : Form
 
         // ---- Hotkeys
         var hk = new MsCard(L.T("Hotkeys")) { Bounds = new Rectangle(leftX, y, colW, P(196)) };
-        int lw = P(150);
+        int lw = P(196);
         int hy = P(40);
         void HkRow(string label, MsHotkeyBox box)
         {
-            var l = Lbl(label, muted: false, size: 14); l.Bounds = new Rectangle(P(14), hy, lw, P(36));
+            var l = Lbl(label, muted: false, size: 13.5f); l.Bounds = new Rectangle(P(14), hy, lw, P(36));
             box.Bounds = new Rectangle(P(14) + lw, hy, colW - P(28) - lw, P(36));
             hk.Controls.Add(l); hk.Controls.Add(box);
             hy += P(44);

@@ -191,7 +191,7 @@ static class SelfTest
                 area.Inflate(40, 40);
                 area.Intersect(SystemInformation.VirtualScreen);
                 using var shot = new Bitmap(area.Width, area.Height);
-                using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(area.Location, Point.Empty, area.Size);
+                using (var g = Graphics.FromImage(shot)) g.CopyFromScreen(area.Location, Point.Empty, area.Size, CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
                 shot.Save(Path.Combine(outDir, $"{name}_{i + 1}.png"), System.Drawing.Imaging.ImageFormat.Png);
             }
             t.Stop(); pump(300);
