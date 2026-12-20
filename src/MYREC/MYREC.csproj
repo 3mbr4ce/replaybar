@@ -11,7 +11,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>MYREC</AssemblyName>
     <RootNamespace>MyRec</RootNamespace>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationManifest>app.manifest</ApplicationManifest>

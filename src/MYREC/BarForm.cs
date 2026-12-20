@@ -520,7 +520,7 @@ public sealed class BarForm : Form
         return u is Rectangle x ? Rectangle.Inflate(x, 4, 4) : null;
     }
 
-    Rectangle? WholeBar() => Visible ? Rectangle.Inflate(Bounds, 6, 6) : null;
+    Rectangle? WholeBar() => Visible ? Rectangle.Inflate(Bounds, 4, 4) : null;
 
     public void StartTutorial()
     {

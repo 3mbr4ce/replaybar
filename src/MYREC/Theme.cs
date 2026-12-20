@@ -23,7 +23,7 @@ public static class Theme
     public static readonly Color Warning = Hex(0xFEE75C);
     public static readonly Color Danger = Hex(0xDA373C);
 
-    public const string Version = "1.3.0";
+    public const string Version = "1.4.0";
     public const string AppName = "MYREC";
 
     static Color Hex(int rgb) => Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
