@@ -139,6 +139,26 @@ public static class Icons
         g.DrawLines(p, new[] { Pt(x, y, u, 5.5f, 7.5f), Pt(x, y, u, 9, 11), Pt(x, y, u, 12.5f, 7.5f) });
     }
 
+    /// <summary>Pushpin. Pinned = upright; unpinned = tilted with a slash.</summary>
+    public static void Pin(Graphics g, RectangleF r, Color c, bool pinned)
+    {
+        var (x, y, u) = Box(r);
+        using var p = P(c, u, 1.9f);
+        var state = g.Save();
+        if (!pinned)
+        {
+            g.TranslateTransform(x + 9 * u, y + 9 * u);
+            g.RotateTransform(40);
+            g.TranslateTransform(-(x + 9 * u), -(y + 9 * u));
+        }
+        // head, body, plate, needle
+        g.DrawLines(p, new[] { Pt(x, y, u, 6, 2), Pt(x, y, u, 12, 2) });
+        g.DrawLines(p, new[] { Pt(x, y, u, 7, 2), Pt(x, y, u, 7, 8), Pt(x, y, u, 4, 11), Pt(x, y, u, 14, 11), Pt(x, y, u, 11, 8), Pt(x, y, u, 11, 2) });
+        g.DrawLine(p, Pt(x, y, u, 9, 11), Pt(x, y, u, 9, 16.5f));
+        g.Restore(state);
+        if (!pinned) g.DrawLine(p, Pt(x, y, u, 2.5f, 2.5f), Pt(x, y, u, 15.5f, 15.5f));
+    }
+
     public static void Close(Graphics g, RectangleF r, Color c)
     {
         var (x, y, u) = Box(r);

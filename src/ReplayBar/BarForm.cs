@@ -12,9 +12,9 @@ public sealed class BarForm : Form
     readonly NotifyIcon _tray;
     readonly ContextMenuStrip _menu;
     readonly ToastForm _toast = new();
-    ToolStripMenuItem _miShow, _miRecord, _miConfirm, _miRestart, _miAudio;
+    ToolStripMenuItem _miShow, _miRecord, _miConfirm, _miRestart, _miAudio, _miPin;
 
-    BarButton _saveReplay, _restart, _record, _confirm, _audio, _folder, _gallery, _cog, _toTray, _close;
+    BarButton _saveReplay, _restart, _record, _confirm, _audio, _folder, _gallery, _cog, _toTray, _pin, _close;
     TimerDisplay _timer;
     string _flash; Color _flashColor; DateTime _flashUntil;
     bool _saving, _blink, _exiting, _trayHintShown;
@@ -34,7 +34,7 @@ public sealed class BarForm : Form
         Text = "ReplayBar";
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
-        TopMost = true;
+        TopMost = settings.BarOnTop;
         StartPosition = FormStartPosition.Manual;
         BackColor = Theme.Surface;
         AutoScaleMode = AutoScaleMode.None;
@@ -57,6 +57,8 @@ public sealed class BarForm : Form
         _menu.Items.Add(_miRestart);
         _miAudio = new ToolStripMenuItem("System audio", null, (_, _) => ToggleAudio());
         _menu.Items.Add(_miAudio);
+        _miPin = new ToolStripMenuItem("Keep bar on top", null, (_, _) => TogglePin());
+        _menu.Items.Add(_miPin);
         _menu.Items.Add(new ToolStripSeparator());
         _menu.Items.Add("Gallery", null, (_, _) => OpenGallery());
         _menu.Items.Add("Open output folder", null, (_, _) => OpenFolder());
@@ -69,6 +71,7 @@ public sealed class BarForm : Form
             _miShow.Text = Visible ? "Hide to tray" : "Show bar";
             _miRecord.Text = _engine.State switch { RecState.Recording => "Pause recording", RecState.Paused => "Resume recording", _ => "Start recording" };
             _miConfirm.Enabled = _miRestart.Enabled = _engine.State != RecState.Idle;
+            _miPin.Text = _settings.BarOnTop ? "Keep bar on top: on (turn off)" : "Keep bar on top: off (turn on)";
             _miAudio.Text = _settings.RecordAudio ? "System audio: on (turn off)" : "System audio: off (turn on)";
         };
         ContextMenuStrip = _menu;
@@ -108,13 +111,14 @@ public sealed class BarForm : Form
         _gallery = B("Gallery", Icons.Gallery, OpenGallery);
         _cog = B("Settings", Icons.Cog, OpenSettings);
         _toTray = B("Minimize to tray", Icons.ToTray, () => ToggleVisible());
+        _pin = B("Keep bar on top", (g, r, c) => Icons.Pin(g, r, c, _settings.BarOnTop), TogglePin);
         _close = B("Exit ReplayBar", Icons.Close, ExitApp);
         _close.DangerHover = true;
         _items = new Dictionary<string, Control>
         {
             ["save"] = _saveReplay, ["timer"] = _timer, ["restart"] = _restart, ["record"] = _record,
             ["confirm"] = _confirm, ["audio"] = _audio, ["folder"] = _folder, ["gallery"] = _gallery,
-            ["settings"] = _cog, ["tray"] = _toTray, ["close"] = _close,
+            ["settings"] = _cog, ["tray"] = _toTray, ["pin"] = _pin, ["close"] = _close,
         };
     }
 
@@ -301,6 +305,22 @@ public sealed class BarForm : Form
         finally { _saving = false; RefreshUi(); }
     }
 
+    void TogglePin()
+    {
+        _settings.BarOnTop = !_settings.BarOnTop;
+        _settings.Save();
+        ApplyOnTop();
+        Toast(_settings.BarOnTop ? "Bar stays on top" : "Bar no longer on top", _settings.BarOnTop ? "" : "Other windows can cover it now");
+        RefreshUi();
+    }
+
+    void ApplyOnTop()
+    {
+        TopMost = _settings.BarOnTop;
+        if (IsHandleCreated)
+            SetWindowPos(Handle, _settings.BarOnTop ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+
     void ToggleAudio()
     {
         _settings.RecordAudio = !_settings.RecordAudio;
@@ -380,6 +400,8 @@ public sealed class BarForm : Form
         _settings.HotkeyConfirm = n.HotkeyConfirm;
         _settings.BarItems = n.BarItems.ToList();
         _settings.BarVertical = n.BarVertical;
+        _settings.BarOnTop = n.BarOnTop;
+        ApplyOnTop();
         _settings.Normalize();
         BuildBar();
         _settings.Save();
@@ -475,6 +497,9 @@ public sealed class BarForm : Form
         _confirm.IconColor = Theme.Success;
         _audio.Highlight = _settings.RecordAudio;
         _audio.IconColor = _settings.RecordAudio ? Theme.Text : Theme.Muted;
+        _pin.Highlight = _settings.BarOnTop;
+        _pin.IconColor = _settings.BarOnTop ? Theme.Text : Theme.Muted;
+        _tip.SetToolTip(_pin, _settings.BarOnTop ? "Bar stays on top of all windows (click to unpin)" : "Bar can be covered by other windows (click to keep it on top)");
 
         string hk(int k) => k == 0 ? "" : $" ({AppSettings.HotkeyText(k)})";
         _tip.SetToolTip(_saveReplay, hasBuffer ? $"Save the last {buf} s{hk(_settings.HotkeySave)}" : "Replay buffer is off (turn it on in Settings)");
@@ -525,7 +550,7 @@ public sealed class BarForm : Form
         get
         {
             var cp = base.CreateParams;
-            cp.ExStyle |= WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
+            cp.ExStyle |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (_settings?.BarOnTop != false ? WS_EX_TOPMOST : 0);
             return cp;
         }
     }
@@ -534,7 +559,7 @@ public sealed class BarForm : Form
 
     void ForceTopMost()
     {
-        if (!IsHandleCreated || !Visible) return;
+        if (!IsHandleCreated || !Visible || !_settings.BarOnTop) return;
         SetWindowPos(Handle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
@@ -594,7 +619,7 @@ public sealed class BarForm : Form
     const int WM_NCLBUTTONDOWN = 0xA1, HTCAPTION = 2;
     const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10;
     const uint MOD_ALT = 1, MOD_CONTROL = 2, MOD_SHIFT = 4, MOD_NOREPEAT = 0x4000;
-    static readonly IntPtr HWND_TOPMOST = new(-1);
+    static readonly IntPtr HWND_TOPMOST = new(-1), HWND_NOTOPMOST = new(-2);
 
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] static extern bool ReleaseCapture();

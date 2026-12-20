@@ -26,6 +26,8 @@ public sealed class AppSettings
     /// <summary>Bar items left to right (or top to bottom). Ids: see BarGeometry.</summary>
     public List<string> BarItems { get; set; } = BarGeometry.Default.ToList();
     public bool BarVertical { get; set; }
+    /// <summary>Keep the bar above all other windows (the pin button).</summary>
+    public bool BarOnTop { get; set; } = true;
     public int BarX { get; set; } = int.MinValue;
     public int BarY { get; set; } = int.MinValue;
 

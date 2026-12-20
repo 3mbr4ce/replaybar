@@ -8,6 +8,13 @@ public static class BarGeometry
     public static readonly string[] Default =
     {
         "save", Big, "timer", "restart", "record", Small, "confirm", Small, "audio", Big,
+        "folder", Small, "gallery", Small, "settings", Small, "tray", "pin", Small, "close",
+    };
+
+    /// <summary>v1.2 default (before the pin button), upgraded to the new default on load.</summary>
+    static readonly string[] OldDefault =
+    {
+        "save", Big, "timer", "restart", "record", Small, "confirm", Small, "audio", Big,
         "folder", Small, "gallery", Small, "settings", Small, "tray", Small, "close",
     };
 
@@ -31,6 +38,7 @@ public static class BarGeometry
         "gallery" => "Gallery",
         "settings" => "Settings",
         "tray" => "Minimize to tray",
+        "pin" => "Keep bar on top",
         "close" => "Exit",
         Big => "Big separator",
         Small => "Small separator",
@@ -47,7 +55,7 @@ public static class BarGeometry
             if (IsSep(id)) list.Add(id);
             else if (AllItems.Contains(id) && seen.Add(id)) list.Add(id);
         }
-        if (!list.Any(i => !IsSep(i))) list = Default.ToList();
+        if (!list.Any(i => !IsSep(i)) || list.SequenceEqual(OldDefault)) list = Default.ToList();
         return list;
     }
 
@@ -93,6 +101,7 @@ public static class BarGeometry
         "gallery" => Icons.Gallery,
         "settings" => Icons.Cog,
         "tray" => Icons.ToTray,
+        "pin" => (g, r, c) => Icons.Pin(g, r, c, true),
         "close" => Icons.Close,
         _ => null,
     };

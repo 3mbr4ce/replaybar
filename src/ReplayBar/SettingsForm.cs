@@ -271,7 +271,7 @@ public sealed class SettingsForm : Form
 
         // ---- Bar layout editor
         _barCard = new MsCard("Bar layout");
-        _barHint = Lbl("Click a button to take it off the bar or put it back. Drag to reorder, and drag big or small separators " +
+        _barHint = Lbl("Click a button to take it off the bar or put it back. The pin button switches keep-on-top right from the bar. Drag to reorder, and drag big or small separators " +
                        "onto the bar as often as you like. Everything you remove stays in the tray icon menu " +
                        "(right-click the ReplayBar icon in the taskbar tray).");
         _barHint.TextAlign = ContentAlignment.TopLeft;
@@ -280,12 +280,13 @@ public sealed class SettingsForm : Form
         _presetDefault = new MsButton("Default layout");
         _presetMinimal = new MsButton("Minimal layout");
         _editor = new BarEditor(_current.BarItems, _current.BarVertical);
+        _onTop = new MsCheck("Keep the bar on top of all windows") { Checked = _current.BarOnTop };
         _orientH.Click += (_, _) => SetVertical(false);
         _orientV.Click += (_, _) => SetVertical(true);
         _presetDefault.Click += (_, _) => _editor.SetItems(BarGeometry.Default);
         _presetMinimal.Click += (_, _) => _editor.SetItems(BarGeometry.Minimal);
         _editor.Changed += () => { if (!_layingOut) Relayout(); };
-        _barCard.Controls.AddRange(new Control[] { _barHint, _orientH, _orientV, _presetDefault, _presetMinimal, _editor });
+        _barCard.Controls.AddRange(new Control[] { _barHint, _orientH, _orientV, _presetDefault, _presetMinimal, _onTop, _editor });
         _content.Controls.Add(_barCard);
 
         // ---- Bottom: note + Cancel/Save, then the footer tag
@@ -319,6 +320,7 @@ public sealed class SettingsForm : Form
     MsChip _orientH, _orientV;
     MsButton _presetDefault, _presetMinimal;
     BarEditor _editor;
+    MsCheck _onTop;
     int _colW, _gap, _margin, _columnsBottom;
     bool _layingOut;
 
@@ -392,7 +394,9 @@ public sealed class SettingsForm : Form
                 _presetMinimal.Bounds = new Rectangle(cardW - pad - pm.Width, cy, pm.Width, pm.Height);
                 _presetDefault.Bounds = new Rectangle(_presetMinimal.Left - P(8) - pd.Width, cy, pd.Width, pd.Height);
             }
-            cy += P(36) + P(16);
+            cy += P(36) + P(10);
+            _onTop.Bounds = new Rectangle(pad, cy, inner, P(28));
+            cy += P(28) + P(12);
 
             int palH = _editor.PaletteHeight(inner);
             int editorH;
@@ -488,6 +492,7 @@ public sealed class SettingsForm : Form
         r.OutputFolder = _folder.Box.Text.Trim();
         r.BarItems = _editor.Items;
         r.BarVertical = _editor.Vertical;
+        r.BarOnTop = _onTop.Checked;
         r.Normalize();
         Result = r;
         DialogResult = DialogResult.OK;
